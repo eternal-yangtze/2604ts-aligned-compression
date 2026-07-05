@@ -1,0 +1,13 @@
+dataset_kind,dataset,file,row_count,scenario_count,alignment_group_count,source_count,sensor_type_count
+aligned,Bitcoin,dataset_multisource_aligned\Bitcoin_multisource.csv,800,1,1,2,1
+aligned,CricketX,dataset_multisource_aligned\CricketX_multisource.csv,1200,1,1,4,1
+aligned,Geolife,dataset_multisource_aligned\Geolife_multisource.csv,976,1,1,4,1
+aligned,Lightning2,dataset_multisource_aligned\Lightning2_multisource.csv,1600,1,1,4,1
+aligned,Lightning7,dataset_multisource_aligned\Lightning7_multisource.csv,1276,1,1,4,1
+aligned,Wafer,dataset_multisource_aligned\Wafer_multisource.csv,608,1,1,4,1
+unaligned,Bitcoin,dataset_multisource_unaligned\Bitcoin_multisource.csv,567,1,1,2,1
+unaligned,CricketX,dataset_multisource_unaligned\CricketX_multisource.csv,916,1,1,4,1
+unaligned,Geolife,dataset_multisource_unaligned\Geolife_multisource.csv,1090,1,1,4,1
+unaligned,Lightning2,dataset_multisource_unaligned\Lightning2_multisource.csv,1220,1,1,4,1
+unaligned,Lightning7,dataset_multisource_unaligned\Lightning7_multisource.csv,974,1,1,4,1
+unaligned,Wafer,dataset_multisource_unaligned\Wafer_multisource.csv,465,1,1,4,1

@@ -1,0 +1,3 @@
+method,group_count,avg_shared_grid_ratio_before,avg_shared_grid_ratio_after,avg_group_alignment_error_bound
+aligned_none,6,1,1,0
+unaligned_plato,6,0.349883030909,1,1.04827443636

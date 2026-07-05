@@ -1,0 +1,13 @@
+dataset,method,alignment_strategy,group_count,source_count,avg_shared_grid_ratio_before,avg_shared_grid_ratio_after,avg_alignment_error_bound,avg_compression_ratio,avg_speedup,avg_mae,avg_error_bound
+Bitcoin,aligned_none,none,1,2,1,1,0,320,5.17994,1.09833,1.09833
+Bitcoin,unaligned_plato,plato,1,2,0.54918,1,0,292.8,5.23638,1.10531,1.10531
+CricketX,aligned_none,none,1,4,1,1,0,0.932183,0.220241,9.41523,9.42973
+CricketX,unaligned_plato,plato,1,4,0.410169,1,0.0350106,1.17507,0.251427,7.00955,7.05618
+Geolife,aligned_none,none,1,4,1,1,0,138.267,3.96516,9.22664,9.22669
+Geolife,unaligned_plato,plato,1,4,0.00168067,1,0.00119958,337.167,6.08403,1576.12,1576.12
+Lightning2,aligned_none,none,1,4,1,1,0,1.29161,0.287593,12.86,12.8698
+Lightning2,unaligned_plato,plato,1,4,0.409669,1,0.0139688,1.67469,0.343774,10.1251,10.1471
+Lightning7,aligned_none,none,1,4,1,1,0,1.08518,0.232362,8.99397,9.00651
+Lightning7,unaligned_plato,plato,1,4,0.412141,1,0.0298602,1.4013,0.3161,6.6606,6.70041
+Wafer,aligned_none,none,1,4,1,1,0,3.3244,0.486961,1.29106,1.29405
+Wafer,unaligned_plato,plato,1,4,0.416107,1,0.0141114,3.97455,0.561627,0.859429,0.87617

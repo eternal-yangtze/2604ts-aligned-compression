@@ -1,0 +1,8 @@
+{
+  "name": "tsqc",
+  "version-string": "0.1.0",
+  "description": "Streaming time-series compression and compressed-state query research prototype.",
+  "dependencies": [
+    "catch2"
+  ]
+}

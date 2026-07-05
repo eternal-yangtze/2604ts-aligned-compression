@@ -1,0 +1,4 @@
+query_type,ratio
+point_query,0.4
+range_sum,0.4
+range_avg,0.2

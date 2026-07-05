@@ -1,0 +1,1303 @@
+--- PAGE 1 ---
+Piecewise Linear Approximation of Streaming Time
+Series Data with Max-error Guarantees
+Ge Luo Ke Yi Siu-Wing Cheng
+HKUSTZhenguo Li Wei Fan Cheng He
+Huawei Noah’s Ark LabYadong Mu
+AT&T Labs
+Abstract —Given a time series S=( (x1,y1),(x2,y2),...)and
+a prescribed error bound ε, the piecewise linear approximation
+(PLA) problem with max-error guarantees is to construct a
+piecewise linear function fsuch that |f(xi)−yi|≤εfor alli.I n
+addition, we would like to have an online algorithm that takes
+the time series as the records arrive in a streaming fashion, and
+outputs the pieces of fon-the-ﬂy. This problem has applications
+wherever time series data is being continuously collected, but
+the data collection device has limited local buffer space and
+communication bandwidth, so that the data has to be compressed
+and sent back during the collection process.
+Prior work addressed two versions of the problem, where
+eitherfconsists of disjoint segments, or fis required to be a
+continuous piecewise linear function. In both cases, existing algo-
+rithms can produce a function fthat has the minimum number
+of pieces while meeting the prescribed error bound ε. However,
+we observe that neither minimizes the true representation size of
+f, i.e., the number of parameters required to represent f. In this
+paper, we design an online algorithm that generates the optimal
+PLA in terms of representation size while meeting the prescribed
+max-error guarantee. Our experiments on many real-world data
+sets show that our algorithm can reduce the representation size
+offby around 15% on average compared with the current
+best methods, while still requiring O(1) processing time per data
+record and small space.
+I. I NTRODUCTION
+Piecewise linear approximation (PLA) for time series data
+is a classic problem in data compression and signal track-
+ing that dates back to the 1960’s [1]. In recent years, the
+problem has rejuvenated itself, due to the proliferation of
+ubiquitous data collection devices that continuously capture
+almost every measurable data source: temperature, humidity,
+pollution levels, and even people’s locations. Since the data
+collection devices have limited local buffer space and data
+communication is costly, it is important to be able to compress
+and send back the data on-the-ﬂy, which calls for online
+algorithms that take the data record one by one, and construct
+the compressed representation of the time series as the data is
+streaming in.
+Two basic criteria for measuring the quality of the com-
+pression are error and size. The most commonly used error
+form is the /lscriptp-error for p=1,2,o r∞. Let the time series
+beS=( (x1,y1),(x2,y2),...,(xn,yn)), wherex1<x 2<
+···<x n. The/lscriptp-error of a function ffor approximating
+Sis(/summationtextn
+i=1|f(xi)−yi|p)1/p. In particular, when p=∞,
+the/lscript∞-error (a.k.a. the max-error) is max i|f(xi)−yi|. This
+paper, like most prior work that studied this problem in the
+online setting, uses the /lscript∞-error, i.e., for a prescribed ε,w e
+would like to construct a piecewise linear function fsuch that|f(xi)−yi|≤εfor alli. This is because the /lscript1//lscript2-error is
+ill-suited for online algorithms as it is a sum of errors over
+the entire time series. When the algorithm has no knowledge
+about the future, in particular the length of the time series n,
+it is impossible to properly allocate the allowed error budget
+over time. Another advantage of the /lscript∞-error is that it gives
+us a guarantee on any data record in the time series, while
+the/lscript1//lscript2-error only ensures that the “average” error is good
+without a bound on any particular record. Admittedly, the /lscript∞-
+error is sensitive to outliers, but one could remove them before
+feeding the stream to the PLA algorithm, and there is abundant
+work on outlier removal from streaming data (e.g. [2], [3]).
+In terms of size, the natural measure is the number of pieces
+thatfhas. Speciﬁcally, two versions of the problem have been
+studied: either fis required to be a continuous piecewise linear
+function, or fconsists of disjoint segments. Both cases have
+been solved optimally (i.e., minimizing the number of pieces of
+f) by online algorithms that have O(1)amortized processing
+time per data record using small working space1. The disjoint
+case was ﬁrst solved optimally by O’Rourke [4] in 1981.
+The same algorithm was rediscovered recently by Elmeleegy
+et al. [5], who were probably unaware of O’Rourke’s work.
+This algorithm is called the slide ﬁlter2in [5]. The continuous
+case was solved optimally by Hakimi and Schmeichel [6].
+Elmeleegy et al. [5] also presented an algorithm for the
+continuous case (called the swing ﬁlter ), but it is not optimal.
+We revisit the PLA problem by asking if the number of
+pieces used by fis really the right measure to optimize.
+Clearly, the disjoint case uses fewer segments than the con-
+tinuous case due to fewer restrictions, but it also needs more
+parameters to represent a segment. Figure 1 shows an example
+where two consecutive segments are either joint or disjoint at
+a knot, from which we see that the former only requires 2
+parameters to represent while the latter requires 3. Previous
+work require all the knots to be of the same type, thus does not
+really optimize the number of parameters needed to represent
+f. To optimize the representation size of fthus calls for an
+adaptive solution that uses a mixture of joint and disjoint knots.
+We call such a piecewise linear function a mixed-type PLA.
+Figure 2 shows a concrete example where we try to
+construct a PLA for a time series consisting of 8 data records.
+1The worst-case space complexity of these algorithms is actually O(n),
+but it occurs only on rather contrived inputs; on most real data sets, the space
+usage is essentially constant.
+2The slide ﬁlter algorithm, as presented in [5], actually has a worst-case
+running time O(n)per data record, but it can be easily improved to O(1)by
+using an observation made in [4] that the convex hull structure used in this
+algorithm can in fact be updated in O(1)time.
+978-1-4799-7964-6/15/$31.00 © 2015 IEEE ICDE Conference 2015 173 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 2 ---
+a joint knot of form ( x,y) a disjoint knot of form ( x,y,y/prime)
+xy y
+y/prime
+xx
+Fig. 1. A joint knot needs 2 parameters to represent, while a disjoint knot
+needs 3.
+The best (in terms of number of pieces) disjoint PLA has 3
+segments: AuD/prime,DuG/prime,GlHu, with a representation size of
+3×2=6 (ignoring the starting point of the ﬁrst segment
+and the ending point of the last segment, which are needed
+in any method); the best continuous PLA has 4 segments
+AuB/primeDuE/primeH, with a representation size of 2×3=6 .
+However, the best mixed-type PLA consists of 3 segments
+AuD/prime,DuE/primeH, with one disjoint knot and one joint knot,
+resulting in a representation size of 3+2=5 , which is better
+than both.
+AB C
+H
+DEF
+GAuD/prime
+G/prime
+B/prime
+DuE/prime
+GlHu
+ε
+ε
+Fig. 2. Different ways to approximate a time series S =
+(A,B,C,D,E,F,G,H )with/lscript∞-errorε. The vertical segment centered at
+each data point has length 2ε. The best disjoint PLA is AuD/prime,DuG/prime,GlHu;
+the best continuous PLA is AuB/primeDuE/primeH; the best mixed-type PLA is
+AuD/prime,DuE/primeH.
+A. Problem deﬁnition
+Before formally deﬁning the problem we study in this
+paper, we ﬁrst describe how to represent a mixed-type PLA. A
+mixed-type PLA is a piecewise linear function fin which any
+two consecutive segments are connected via either a joint or
+disjoint knot. In theory, this requires an extra Boolean array to
+record the knot types, but in practice, we can exploit the fact
+that thex-coordinate, which is the timestamp in the time series,
+is always positive. So we can just use a single array Rto record
+all the parameters needed to represent f. More precisely, for
+every joint knot (x,y)(see Figure 1), its coordinates are simply
+stored as they are, while for a disjoint knot (x,y,y/prime), we store
+it as(−x,y,y/prime). This way, when we obtain ffromR, upon
+reading a negative entry, we know that this represents a disjoint
+knot, so we should read the next 3 entries and revert the x-
+coordinate; otherwise, we know it is a joint knot and just read
+the next 2 entries.
+Thus, we deﬁne the representation size of fas the size of
+the array R, i.e.,
+size(f)=2×(#joint knots )+3×(#disjoint knots ).
+Note that we have ignored the starting point of the ﬁrst segment
+and the ending point of the last segment, to make the deﬁnition
+cleaner.Now we can formally deﬁne the mixed-type PLA problem:
+Problem 1 (Mixed-type PLA): Given a time
+series stream S=( (x1,y1),...,(xn,yn)) where
+x1<x 2<···<x n, and an error ε, the goal is to construct
+a mixed-type PLA fsuch that size(f)is minimized, while
+|f(xi)−yi|≤εfor alli.
+In addition, we would like to solve the problem online, i.e.,
+the records of Sare given one at a time. The algorithm has no
+knowledge about the future, including n, and it should output
+the pieces of fon-the-ﬂy.
+B. Our contributions
+In this paper, we design an efﬁcient online algorithm to
+compute the optimal mixed-type PLA for streaming time series
+data. The algorithm has O(1)amortized processing time per
+data record and uses small working space. We have conducted
+extensive experiments on many real-world data sets, and the
+results demonstrate 15% reduction on average in terms of the
+representation size of the constructed PLA, compared with the
+optimal continuous PLA or disjoint PLA. Note that a reduction
+in the PLA size brings savings in all downstream processing
+of the time series data, such as clustering, indexing, similarity
+search, storage, etc.
+A major technical challenge is that, while a simple greedy
+approach can ﬁnd the optimal solution for both the continuous
+and the disjoint PLA problem [4], [6], no greedy algorithms
+would work for the mixed-type PLA problem. We thus develop
+a dynamic programming algorithm, based on some nontrivial
+geometric properties of PLAs. Secondly, as dynamic program-
+ming typically works only for ofﬂine problems, yielding the
+optimal solution only after all input data has been processed,
+we propose a novel early-output technique that can extract part
+of the optimal solution from the dynamic program as soon as
+possible, thus making the algorithm online. Our experiments
+demonstrate that this early-output technique is highly effective
+on real-world data sets, usually causing a delay of only 3 or
+4 segments.
+Our algorithm almost always uses small space; in our
+experiments with many real-world time series data sets, the
+space usage is always just about 1KB. However, theoretically
+speaking, there are still some highly contrived inputs on
+which our algorithm uses O(n)space in the worst case. In
+Section VI, we show that this is inherently unavoidable by
+presenting a corresponding lower bound. The lower bound not
+only holds for the mixed-type PLA problem, it also holds for
+the continuous and the disjoint PLA problem, explaining why
+previous algorithms on these problems also inevitably require
+O(n)space in the worst case.
+To summarize, our contributions are as follows.
+1) We observe that neither the continuous nor the dis-
+joint PLA problem studied previously truly optimizes
+the representation size of the PLA, and propose a
+new formulation of the problem allowing the PLA to
+adaptively use a mixture of joint and disjoint knots,
+so as to minimize the representation size.
+2) We design an optimal online algorithm with O(1)
+processing time per data record, while using small
+working space. The algorithm is quite different from
+174 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 3 ---
+existing algorithms for the continuous or disjoint PLA
+problem, which all use a simple greedy approach.
+3) We have performed extensive experiments on many
+real-world data sets. The results demonstrate a reduc-
+tion of 15% in terms of representation size by using
+the optimal mixed-type PLA, compared with current
+best methods.
+4) We prove an Ω(n)worst-case space lower bound
+on any algorithm for solving any version of the
+PLA problem. This means no algorithm can always
+guarantee small space usage if the problem is to be
+solved optimally.
+II. R ELATED WORK
+Constructing good PLAs to approximate time series data
+is a fundamental problem in data compression, statistics, and
+databases. There has been extensive work on this problem, on
+both the case where the PLA is a continuous piecewise linear
+function and the case where it consists of disjoint segments.
+But our work is the ﬁrst to consider a mixed-type PLA, which
+truly optimizes the representation size.
+For both the continuous and the disjoint case, past work
+simply used the number of segments as the size of the PLA.
+There are two ways to formulate this problem. The instance
+studied in this paper assumes a given error bound ε, and tries
+to minimize the size of the PLA. Flipping the question around,
+one may also ask that for a given size k, how to construct the
+optimal PLA with at most ksegments that minimizes the error.
+The former is often called the min-kproblem while the latter
+the min-εproblem. Note that, however, the min- εversion is
+not compatible with the online requirement, since the optimal
+k-segment PLA (for a ﬁxed k) inevitably changes as more data
+arrives, so it is not possible to output the optimal solution in
+an online fashion.
+Different error measures have been considered, most com-
+monly the /lscript1//lscript2//lscript∞-error. Under /lscript∞-error, the min- kproblem
+is exactly the problem studied in this paper, and past work has
+already been reviewed in Section I. Lazaridis and Mehrotra
+[7] studied a restricted version of this problem where the PLA
+is replaced by a piecewise constant function. For the min-
+εproblem, the continuous case is known as the polygonal
+ﬁtting problem in computational geometry. It was ﬁrst solved
+by Hakimi and Schmeichel [6] in O(n2logn)time, which was
+improved to O(n2)by Wang et al. [8] and further to O(nlogn)
+by Goodrich [9]. The disjoint case was solved by Chen and
+Wang [10].
+Under/lscript1//lscript2-error, the min- εproblem using kdisjoint
+segments is also known as the histogram construction problem
+in the database literature. A histogram can be considered
+as a piecewise constant function, and it turns out that all
+algorithms for the piecewise constant case also apply to the
+disjoint piecewise linear case. Jagadish et al. [11] were the ﬁrst
+to consider this problem and presented an O(n2k)dynamic
+programming algorithm. Guha et al. [12] gave near-linear time
+algorithms, although only returning approximately optimal
+solutions. Their algorithms also work in the streaming model,
+but are not online algorithms as the solution is only constructed
+at the end of the stream. The min- kproblem can be solved by
+using a binary search on kwhile invoking a min- εalgorithm.The continuous PLA problem (either the min- εor the min- k
+version) under /lscript1//lscript2-error turns out to be much more difﬁcult.
+Currently it only has an approximation algorithm by Aronov
+et al. [13], and it is not even known if the problem is NP-hard.
+As the/lscript1//lscript2-error is ill-suited for the online setting,
+compromises have been sought. A widely used online PLA
+algorithm that heuristically optimizes the /lscript1//lscript2-error is the
+SWAB algorithm of Keogh et al. [14]. Instead of imposing an
+/lscript1//lscript2-error constraint on the entire time series, it puts an error
+bound on each segment of the PLA, and combines a greedy
+algorithm with a bottom-up heuristic to optimize the overall
+error. This algorithm produces a disjoint PLA. One can also use
+/lscript∞-error in SWAB, but the result is not optimal. Palpanas et
+al. [15] proposed another online PLA algorithm using a variant
+of the/lscript2-error that puts less emphasis on the past, hence the
+name “amnesic”.
+Finally, there are many other compressed representations
+for time series data, such as Discrete F ourier Transform [16],
+Piecewise Aggregate Approximation [17], Discrete W avelet
+Transform [18], Adaptive Piecewise Constant Approximation
+[19], [7], and Chebyshev Polynomials [20]. Each one has its
+advantages and disadvantages. Nevertheless, PLA remains one
+of the most commonly used representations for time series
+data, as argued in [14], [15], [21].
+III. C ONCEPTS AND PROPERTIES
+In this section, we introduce a series of concepts with
+regard to the PLA problem and their properties, which will be
+essential to the correctness and optimality of our algorithm.
+We model the time series as a sequence of points in the
+plane. Let S=(p1,p2,...,p n)be the time series consisting
+ofnpoints, where pi=(xi,yi)andx1<x 2<···<x n.W e
+use the following notation throughout the paper: For two points
+p,q,pqdenotes the line segment with p,qas the endpoints,
+and←→pqdenotes the (inﬁnite) line passing through pandq.W e
+use←→pq(·)to denote the linear function corresponding to the
+line←→pq, namely,←→pq(x)is they-coordinate of the point on the
+line←→pqatx.
+A. Mixed-type PLA ﬁtting through an extended polygon
+We ﬁrst convert Problem 1 into the problem of ﬁtting a
+mixed-type PLA through an extended polygon.
+For a prescribed error ε, for each point pi, we create two
+new points pu
+i=(xi,yi+ε)andpl
+i=(xi,yi−ε). Obviously,
+any valid PLA that approximates Swith/lscript∞-error at most
+εmust intersect the segment pu
+ipl
+ifor every i. This restricts
+the position of the PLA only at every xi; below we deﬁne a
+polygonPthat restricts the PLA at all other x-coordinates.
+The extended polygon ofS, denoted by P, is the following
+region:
+P={(x,y)|xi≤x≤xi+1,li(x)≤y≤ui(x),
+i=1,...,n−1},
+where
+li(x)=/braceleftBigg←−→
+pl
+1pl
+2(x) ifi=1
+min{←−−→
+pu
+i−1pl
+i(x),←−−→
+pl
+ipl
+i+1(x)}if2≤i≤n−1
+175 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 4 ---
+pu
+3
+pl
+3pu
+5
+pl
+5pu
+4
+pl
+4v
+uv/prime
+u/primez/primepu
+2
+pl
+2pu
+1
+pl
+1U
+Lu/prime/primev/prime/prime
+Fig. 3. The extended polygon P
+and
+ui(x)=/braceleftBigg←−→pu
+1pu
+2(x) ifi=1
+max{←−−→
+pl
+i−1pu
+i(x),←−−→pu
+ipu
+i+1(x)if2≤i≤n−1.
+Please see Figure 3 for an example. Intuitively, the polygon
+is upper bounded by the polygonal line pu
+1pu
+2...pun, but we
+expand it by extending the segment pl
+i−1pu
+ito the right until
+xi+1, fori=2,...,n−1. We do a similar extension for the
+lower boundary. Note that the extension does not necessarily
+expand the polygon; for example in Figure 3, extending pu
+1pl
+2
+does not expand the polygon.
+We can see that Pis bounded from the left by pu
+1pl
+1, which
+we call the initial window , bounded from the right by punpln,
+which we call the ﬁnal window , bounded from above by an
+upper chain frompu
+1topu
+n, denoted by U, and bounded from
+below by a lower chain frompl
+1topl
+n, denoted by L.
+Note that we can easily construct Pin an online fashion,
+since each portion of Ponly depends on 3 consecutive points
+in the time series. It will also soon be clear that we do not
+need to store the entire Pin memory; the portions of P
+corresponding to old data can be discarded as soon as the
+algorithm is done with them.
+The beneﬁt of introducing the extended polygon is that it
+restricts the position of the optimal PLA. More precisely, we
+deﬁne the mixed-type PLA ﬁtting problem as follows, and then
+reduce the original PLA problem to it.
+Problem 2 (Mixed-type PLA ﬁtting): Given an
+extended polygon P, the goal is to construct a mixed-
+type piecewise linear function fthat starts from somewhere
+on the initial window of P, goes entirely inside P, and ﬁnally
+reaches somewhere on the ﬁnal window of P, and ﬁnd such
+anfwith the smallest size(f).
+The following lemma reduces the original mixed-type PLA
+problem (Problem 1) to Problem 2.
+Lemma 1: An optimal solution for the mixed-type PLA
+ﬁtting problem on Pis also an optimal solution for the mixed-
+type PLA problem on S.
+Proof: It is obvious that any valid solution to the ﬁtting
+problem on Pis also a valid solution for the PLA problem
+onS. So to prove the lemma, it sufﬁces to show that, for any
+optimal solution ffor the PLA problem on S, if it does notﬁt inP, we can do some transformation to ﬁt into Pwithout
+increasing its size.
+Letfbe an optimal solution for the PLA problem on S.
+First, observe that fcannot have more than one knot between
+xiandxi+1for anyi. Otherwise we could replace two knots
+(whatever their types are) by a new disjoint knot, which would
+reduce the size of the PLA by at least 1. Second, a disjoint knot
+betweenxiandxi+1for anyican always be aligned to xi+1
+by extending(resp. shrinking) the preceding(resp. succeeding)
+segment of this knot.
+Without loss of generality, we only consider the case where
+fgoes above Usomewhere between xiandxi+1. Letuvbe
+the segment that crosses U, whereuis inside Pandvis
+outside (see Figure 3, where i=3). Sincefmust go below
+pu
+i+1,vmust be on the left side of xi+1. Similarly, since f
+must go above pl
+i−1,umust be on the right of xi−1. Sincev
+is aboveU, it must be above←−−→
+pl
+i−1pu
+i, whose slope is therefore
+smaller than that of uv.
+Now let us consider the knots at uandv, which we denote
+byknot uandknot v, respectively. If both knots are disjoint,
+then we can simply replace uvbyu/prime/primev/prime/prime, whereu/prime/prime(resp.v/prime/prime)i s
+the intersection between←−−→
+pl
+i−1pu
+iand the vertical line placed at
+u(resp.v). Ifknot uis joint and knot vis disjoint, we consider
+the segment preceding uv. Suppose it intersects pl
+i−1pu
+iatu/prime.
+Then we can replace uvbyu/primev/prime/prime.I fknot uis disjoint and
+knot vis joint, we similarly consider the succeeding segment
+ofuv, which intersects pl
+i−1zatv/prime, and replace uvbyu/prime/primev/prime.
+Finally, if both knots are joint, then we can replace it by u/primev/prime.
+It should be clear that these operations do not increase the
+size off. Doing so for every segment that is outside Pwill
+eventually make all parts of finsideP.
+B. Visible regions and closing windows
+From now on, we can focus on the mixed-type PLA ﬁtting
+problem on the extended polygon P.
+We ﬁrst introduce some terms. Given an extended polygon
+P,awindowwofPis a segment wuwlwith one endpoint wu
+onUand the other endpoint wlonL, while the whole segment
+is insideP. For example, the initial window pu
+1pl
+1and the ﬁnal
+windows punplnare both special windows. A window w(except
+the initial and ﬁnal window) cuts Pinto two sub-polygons. The
+one that connects with the initial window is said to be on the
+left side ofw, while the other is on the right side . Note that
+this left-right relationship is relative to the polygon P. For the
+example in Figure 4(a), the shaded region is on the right side
+ofw, although part of it is immediate to the left of w.
+A pointqis said to be visible fromwifqis on the right
+side ofwand can be reached by a ray shooting from some
+pointponw, i.e., the segment pqcompletely lies inside P.
+The visible region ofw, denoted as vr(w), is thus the set of all
+points visible from w. Intuitively, if we imagine was a light
+source (emitting light only to the right), then vr(w)is simply
+the area that can be lit up by w(see Figure 4(b)).
+Suppose vr(w)does not reach the ﬁnal window. Then
+vr(w)is a polygon inside P, which is bounded from the right
+by another window. We call this window the closing window of
+176 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 5 ---
+w
+(a) Window directionpl
+3C
+wcw(w)
+wlwupu
+2
+A
+(b) Visible region
+wcw(w)
+q p/prime
+prq/prime
+(c) An observation on the closing window
+Fig. 4. Windows, visible regions, and closing windows
+wz+
+z−l+
+l−r+
+r−
+qU
+L vu
+wu
+wlp
+Fig. 5. Algorithm for computing the visible region and closing window.
+w, denoted by cw(w)(see Figure 4(b)). We have the following
+observation with respect to the closing window: If we extend
+cw(w)to the left, the line will hit wwithout leaving P.T o
+see why this is true, see Figure 4(c). We extend cw(w)to the
+left until it hits w, and denote the resulting segment prwhere
+pis onwandris the right endpoint of cw(w). Suppose pris
+intersected by the boundary of P. Consider an arbitrary point
+qoncw(w), which must be visible from some point p/primeon
+wother than p. Sincepqandcw(w)are not coincident, that
+means that p/primemust be able to see some q/primeon the right side
+ofcw(w). This contradicts with the deﬁnition of the visible
+region. We will call prthe generating segment of the visible
+region and denote it by gen(vr(w)). Note that this segment
+is the one that goes the furthest (relative to P) starting from
+somewhere on w.
+Computing the visible region and the closing window.
+For a given window w,vr(w)andcw(w)can be efﬁciently
+computed in an online fashion, with amortized O(1)time per
+data point, by the algorithm in [22]. For self-containment, we
+brieﬂy describe the algorithm below, adapted to our setting.
+Starting from w, the algorithm maintains the convex hullofU(bounding from below), as well as the convex hull of
+L(bounding from above). See the dashed lines in Figure 5.
+In addition, it maintains two supporting lines z+,z−, which
+separate the two convex hulls, and among all such separating
+lines,z+(resp.z−) has the maximum (resp. minimum) slope.
+These two supporting lines are tangent to the two convex hulls
+at four vertices, l+,r+,l−,r−.
+Suppose a new vertical segment uvonUarrives; the case
+withLis symmetric. We ﬁrst update the convex hull of Uby
+inserting vinto it. Then there are 3 cases: 1) if vis abovez+,
+there is nothing more to do; 2) if vis below z+but above
+z−, we rotate z+by setting r+to bev, and moving l−to
+the right if necessary; 3) if vis below z−, we compute the
+crossing point qbetweenz−anduv, close the visible region
+and set the closing window cw(w)=r−q.
+From the algorithm above, it is clear that the right endpoint
+of the closing window is always on a vertical segment of Uor
+L. And it was shown in [22] that the amortized processing time
+per data point of this algorithm is O(1). Its space complexity
+depends on the size of the two convex hulls, which could
+beO(n)in the worst case. But in reality it is essentially a
+constant.
+Two key properties. We now prove two key properties with
+regard to closing windows, which will be essential for the
+correctness and optimality of our algorithm.
+For two windows w1,w2ofP,i fw2is completely on the
+right side of w1, we sayw2is on the right side of w1, denoted
+byw1/precedesequalw2. The relationship /precedesequaldeﬁnes a partial order on the
+windows of P; if two windows cross each other, then they are
+not comparable under /precedesequal.
+The ﬁrst property is quite intuitive.
+Lemma 2 (Order-preserving property): For any two
+windows w1,w2ofP,i fw1/precedesequalw2, thencw(w1)/precedesequalcw(w2).
+Proof: First, it is trivial to see that cw(w2)/precedesequalcw(w1)is
+impossible. This is because any ray shooting from w1must
+crossw2to get to the right side of w2, hence any point (on
+the right side of w2) that can be seen from w1can also be
+seen from w2.
+Now suppose that cw(w1)crossescw(w2)at some point
+qas shown in Figure 6. Consider the generating segment of
+vr(w1), i.e., the one obtained by extending cw(w1)to the left,
+which hits w1at some point p. Sincepqis completely inside
+P, it must cross w2at some point p/prime. Next, let q/primebe some
+point on←→pqbut on the right side of cw(w2). It is visible from
+w2fromp/prime, but this contradicts with the fact that q/primeis on the
+right side of cw(w2)so should not be visible from w2.
+w1w2
+cw(w1)cw(w2)
+q q/primep
+p/prime
+Fig. 6. The order-preserving property. The shade of each window indicates
+the left side.
+177 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 6 ---
+The second property is less obvious.
+Lemma 3 (Non-crossing property): For any two win-
+dowsw1,w2ofP,cw(w1)andcw(w2)do not cross.
+Proof: Lemma 2 already has established that if w1and
+w2do not cross, then cw(w1)andcw(w2)do not cross. So
+we just consider the case where w1andw2cross each other.
+Let their crossing point be p. Suppose for contradiction that
+cw(w1)crossescw(w2)at pointq. Consider the generating
+segment of vr(w1)by extending cw(w1)to the left, which
+hitsw1atp1. Further consider the segment p1q.I fp1qcrosses
+w2, then by the same argument as in the proof of Lemma 2,
+we can ﬁnd some q/primeon that right side of cw(w2)that is visible
+fromw2, which causes a contradiction. So p1qcannot cross
+w2. Similarly, the generating segment of vr(w2),p2qfor some
+pointp2onw2, cannot cross w1. Therefore, except for the
+directions of the two closing windows, Figure 7 shows the
+only possible situation.
+w1 w2cw(w2)
+cw(w1)p
+q
+p2p1
+q/primel−
+r+
+Fig. 7. The non-crossing property. The shade of each window indicates the
+left side.
+Clearlyp2is visible from w1sincepp2is completely in
+Pandp2is on the right side of w1. And we know p2qis
+completely inside P. Now, if the direction of cw(w1)is not
+the same as shown in Figure 7, then p2qwill be completely
+on the right side of cw(w1), which implies that p2will not be
+visible from w1. Therefore, we conclude that the direction of
+cw(w1)must be as shown in the ﬁgure. Using a symmetric
+argument, the direction of cw(w2)must also be as shown.
+Now focus on p1qwherep1andqare both on the
+generating segment of vr(w1). Since the direction of cw(w1)
+is as shown, that means if we rotate p1qclockwise slightly ac-
+cording to a center placed on somewhere along this segment, it
+will remain in vr(w1), but we cannot rotate it counterclockwise
+according to a center placed on anywhere along this segment
+without leaving vr(w1). This implies that there exist a point
+l−on the lower chain Land a point r+on the upper chain U
+that both touch p1qas shown in the ﬁgure. However, since p2q
+is insideP, pointl−must be on or below p2q. This leaves the
+only possibility which is that both p1andp2must coincide
+withp. This in turn makes cw(w1)andcw(w2)coincide,
+but with opposite directions. This is not possible, since every
+window of Phas a unique direction.
+C. Rightmost reachable window
+Recall that the mixed-type PLA ﬁtting problem (Problem 2)
+asks us to ﬁnd the fwith the smallest size(f)that starts from
+the initial window of Pand goes to its ﬁnal window. In our
+algorithm, we will ﬂip the question around, and ask that for a
+given size k, what is the rightmost point reachable by an fwith
+size(f)=k. Then, the smallest ksuch that freaches somep2p3
+p4
+p5p6
+pl
+3cw(w0)
+pl
+1pu
+1q
+v
+uv/prime
+u/primew0a
+pl
+5pu
+5
+Fig. 8. Rightmost reachable window.
+point on the ﬁnal window of Pyields the optimal solution to
+the original problem.
+However, it is difﬁcult to develop a dynamic programming
+algorithm based on the “rightmost reachable point” concept.
+Another technical problem is that the rightmost reachable point
+is not unique. For example, in Figure 8, for k=0, all points
+on the segment avare the rightmost points reachable from the
+initial window w0. Thus, we consider the rightmost reachable
+window by anfwithsize(f)=kstarting from w0, and
+denote this window by C[k]. Recall that a window of Pis
+a segment with one endpoint on the upper chain Uand the
+other endpoint on the lower chain L, and the “rightmost” one
+is deﬁned relative to Punder the partial order /precedesequal. However,
+as/precedesequalis a partial order and not all windows are comparable,
+it is not clear if this “rightmost reachable window” is a valid
+deﬁnition at all. Below, we show that C[k]is indeed well-
+deﬁned and unique for any k(except for the case k=1 since
+no PLA has size 1).
+We start by analyzing some simple cases.
+• Fork=0, which means that no knots can be used,
+the problem is exactly to compute vr(w0).B yt h e
+deﬁnition of the visible region, if w0can “see” the
+ﬁnal window directly, then we have already found the
+optimal solution with size(f)=0 . Otherwise, vr(w0)
+is bounded by the closing window cw(w0), and there
+is a segment (the generating segment gen(vr(w0)))
+that starts from somewhere on w0and goes through
+cw(w0),s ow eh a v e C[0] =cw(w0). In the example
+of Figure 8, gen(vr(w0)) =uv.
+• Next, consider the case k=2, which means that the
+PLA must consist of 2 segments connected by a joint
+knot. We will argue that C[2] =cw(cw(w0)), i.e.,
+in order to go the furthest to the right, the second
+segment of the PLA should just start from somewhere
+oncw(w0). To see why this is true, consider any PLA
+with 2 segments connected by a joint knot v/prime(see
+Figure 8). The ﬁrst segment of the PLA is u/primev/prime. Since
+C[0] =cw(w0)is the rightmost reachable window
+with one segment, v/primemust be on the left side of
+C[0]or onC[0]. Thus, any ray shooting from v/primemust
+penetrate C[0], so any point reachable by a segment
+starting from v/primemust also be reachable by a segment
+178 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 7 ---
+starting from somewhere on C[0]. Therefore, to ﬁnd
+the rightmost reachable window for any PLA with
+k=2, it is sufﬁcient to restrict the starting point of
+the second segment to C[0], i.e.,C[2] =cw(C[0]) =
+cw(cw(w0)).
+• Whenk=3, the PLA must consist of 2 segments
+connected by a disjoint knot. For any window w,
+we let its next window ,nw(w), to be the window
+pu
+ipl
+ion its immediate right that is deﬁned by a
+data point. For example in Figure 8, cw(w0)’s next
+window is nw(cw(w0)) =pu
+5pl
+5. We claim that
+C[3] =cw(nw(C[0])) =cw(nw(cw(w0))). Again,
+by the deﬁnition of the rightmost reachable window
+C[0], its next window pu
+5pl
+5cannot be reached by the
+ﬁrst segment of the PLA. However, the ﬁrst segment’s
+right endpoint can have the same x-coordinate as
+the next window pu
+5pl
+5. Thus, the second segment is
+restricted to have a starting point on pu
+5pl
+5, so we must
+haveC[3] =cw(nw(C[0])).
+• Fork≥4, the PLA consists of two or more knots.
+Consider the last knot. If it is a joint knot, using
+similar arguments as the k=2 case above, we have
+C[k]=cw(C[k−2]). If it is a disjoint knot and k≥5,
+using similar arguments as the k=3 case above, we
+haveC[k]=cw(nw(C[k−3])).
+To summarize, we have the following recursive deﬁnition
+ofC[k]:
+C[k]=⎧
+⎪⎪⎨
+⎪⎪⎩cw(w0) ifk=0
+cw(nw(C[k−3])) ifk=3 or(k≥5and
+cw(C[k−2])/precedesequalcw(nw(C[k−3])))
+cw(C[k−2]) else.
+Note that by the non-crossing lemma (Lemma 3), cw(C[k−
+2])andcw(nw(C[k−3])) must be comparable as both are
+closing windows.
+This recursion clearly yields a well-deﬁned and unique
+C[k]for anyk/negationslash=1. Below we establish its correctness and
+optimality.
+Lemma 4: LetC[k]be deﬁned as above. For any k/negationslash=1,
+we have that (1) there exists a PLA fofsize(f)=kthat ﬁts
+insidePand its last segment contains C[k]; and (2) for any
+PLAfofsize(f)=kthat ﬁts inside P, it cannot reach the
+right side of C[k].
+Proof: The proof for the base cases k=0,2,3is straight-
+forward following the discussion above. Now we assume by
+induction that the lemma is true for 0,2,3,...,k−1, and will
+prove that it is true for k, wherek≥4.
+The (1) part is straightforward, since C[k]is set to either
+cw(nw(C[k−3]))orcw(C[k−2]). By the induction hypoth-
+esis, there exists a PLA f1ofsize(f1)=k−3and its last
+segment contains C[k−3].I fC[k]=cw(nw(C[k−3])).w e
+add a segment to f1(preceded by a disjoint knot) that starts at
+nw(C[k−3])and goes through cw(nw(C[k−3])). This gives
+us the desired fofsize(f)=k. Similarly, by the induction
+hypothesis, there exists a PLA f2ofsize(f2)=k−2and itslast segment contains C[k−2].I fC[k]=cw(C[k−2]),w e
+add a segment to f2(preceded by a joint knot) that starts at
+C[k−2]and goes through cw(C[k−2]).
+Next, we consider the (2) part. By Lemma 3, cw(nw(C[k−
+3])) andcw(C[k−2])must be comparable, and we take the
+one on the right and set it as C[k]. Suppose that there exists an
+fofsize(f)=kthat reaches the right side of C[k]. Consider
+its last knot v/prime, and let f1be the PLA after removing v/primeand
+the last segment of f.I fv/primeis a joint knot, then f1must have
+sizek−2. By the induction hypothesis, f1cannot reach the
+right side of C[k−2],s ov/primemust be on the left side of C[k−2].
+By Lemma 2, it is impossible for a segment to start from v/prime
+and reach the right side of cw(C[k−2])/precedesequalC[k].I fv/primeis a
+disjoint knot, then f1must have size k−3. By the induction
+hypothesis, f1cannot reach the right side of C[k−3], hence
+alsonw(C[k−3]). Thus, the last segment of fmust start from
+nw(C[k−3])or earlier. Again by Lemma 2, it is impossible
+for a segment to start from nw(C[k−3])and reach the right
+side ofcw(nw(C[k−3]))/precedesequalC[k].
+Summarizing these cases, we conclude that C[k]is the
+rightmost reachable window for any PLA of size k.
+IV . T HEALGORITHM
+Based on the recurrence of C[k], it is easy to have a
+dynamic programming algorithm. Some care, however, needs
+to be taken to make the algorithm online while using small
+working space.
+A. Dynamic programming
+We ﬁrst describe the data structures needed for the dynamic
+programming algorithm. Obviously we need the array C[·],
+which is computed using the recurrence. For each entry C[k],
+we also need a pointer pred[k]that points to either k−3or
+k−2depending on whether C[k]is set tocw(nw(C[k−3]))or
+cw(C[k−2]). This can actually be implemented as a bit array
+as eachpred[k]has only two possibilities. As the base cases,
+we setpred[2] =pred[3] = 0 sinceC[1]andC[−1]are both
+ill-deﬁned; and we further set pred[0] =null for convenience.
+As the algorithm takes incoming data points, it executes a
+number of instances of the algorithm for computing visible re-
+gions as described in Section III-B. Abusing notation, we also
+usevr(w)to denote the data structures needed for computing
+the visible region of w. Whenvr(w)is closed by a closing
+window, we have obtained cw(w)and can discard vr(w).
+Before reaching the closing window cw(w), we say vr(w)
+is open, and we maintain a list lvrwhich keeps at most 5
+open visible regions, namely, vr(nw(C[k−3])),vr(C[k−2]),
+vr(nw(C[k−2])),vr(C[k−1]),vr(nw(C[k−1]))during the
+period when computing C[k]. Initially, we set lvr={vr(w0)}
+andk=0.
+When a data point parrives, we ﬁrst update all the open
+visible regions in the list lvr.I fpcloses one or more regions,
+then we obtained their closing windows, and can move ahead
+with the dynamic programming using the recurrence. The
+algorithm is outlined in Algorithm 1. Note that we have not
+considered the base cases k=0,2,3,4in the pseudocode for
+better clarity, which are easy to handle. There are two functions
+PRUNE (), E ARLY -OUTPUT () and another array ref[·]used in
+the algorithm, which will be explained later.
+179 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 8 ---
+Algorithm 1 UPDATE (p)
+1:foreachvr∈lvr do
+2: ifvris open then
+3:vr.update (pt);
+4: end if
+5:end for
+6:whilevr(nw(C[k−3])),vr(C[k−2])are both closed do
+7: ifcw(nw(C[k−3]))/followsequalcw(C[k−2]) then
+8:C[k]←cw(nw(C[k−3])),pred[k]←k−3,
+ref[k−3]←ref[k−3]+1 ;
+9: else
+10:C[k]←cw(C[k−2]),pred[k]←k−2,
+ref[k−2]←ref[k−2]+1 ;
+11: end if
+12: discardvr(nw(C[k−3])),vr(C[k−2])fromlvr;
+13: createvr(C[k]),vr(nw(C[k]))and insert them to lvr;
+14:k←k+1;
+15: PRUNE (C[·],pred[·]);
+16: end while
+17:EARLY -OUTPUT (C[·],pred[·]);
+When the stream ﬁnishes, the current kcorresponds to the
+optimal size of the PLA. To construct the actual PLA, we look
+atvr(nw(C[k−3])) orvr(C[k−2]). Note that at least one
+of them must be open, since otherwise the algorithm would
+have computed C[k]and incremented k.I fvr(nw(C[k−3]))
+is open, the last piece of the PLA can be any line segment
+starting from nw(C[k−3])and reaching the ﬁnal window, e.g.,
+one of the supporting lines z+orz−maintained by the visible-
+region algorithm. We also know that the knot preceding the last
+segment is a disjoint knot. Then following the pointers starting
+frompred[k−3], we can construct the PLA iteratively. The
+case with vr(C[k−2])being open can be handled similarly.
+Note that at any time, there are at most 5 open visible
+regions in lvr. Since updating each visible region takes amor-
+tized constant time, the total time spent by the algorithm in
+lines 1–5 is O(1)amortized. The while loop in lines 6–16
+also takes O(1)time amortized, since each iteration increases
+kby 1, and kis at most n. So the total running time of the
+update algorithm is O(1)amortized, excluding P RUNE () and
+EARLY -OUTPUT ().
+However, the space usage of the algorithm is large, re-
+quired by the two arrays C[·]andpred[·]. More seriously, the
+algorithm is not online, as it has to wait until the end of the
+stream, and then traces back following the pred pointers to
+reconstruct the optimal solution. In the rest of this section, we
+show how to tackle these two issues.
+B. Pruning the array
+We ﬁrst consider how to reduce the number of entries in
+the array C[·], hencepred[·]. The idea is to delete those entries
+that are impossible to be part of the optimal solution. For this
+purpose, we introduce another array ref[·], withref[k]being
+the number of times C[k]has been pointed to. Note that this
+array can be easily maintained whenever we add a new C[k]
+and set its pred[k]pointer.
+An important observation is that since pred[k]can only
+bek−2ork−3,ref[i]will never be incremented for anyAlgorithm 2 PRUNE(C[·],pred[·])
+1:i←k−4;
+2:whilei>0andref[i]=0 do
+3:i/prime←pred[i];
+4: deleteC[i],pred[i],ref[i];
+5:ref[i/prime]←ref[i/prime]−1;
+6:i←i/prime;
+7:end while
+i<k−3.I fref[i]=0 for such an i, that means C[i]will
+never be used and thus can be discarded. After deleting C[k]
+(and also pred[k]), we will also decrement ref[pred[k]], which
+in turn may trigger iterative deletions. The pruning algorithm
+is outlined in Algorithm 2. Note that to facilitate the pruning,
+it is actually easier to implement C[·],pred[·], andref[·]as a
+list of objects with 3 ﬁelds.
+Clearly, P RUNE () takes amortized constant time since each
+entry ofC[·]is deleted at most once.
+C. Early output
+Next, we consider the problem of outputting the optimal
+solution while the input data arrives over time. In general,
+dynamic programming algorithms have to wait for the entire
+space of subproblems to be computed to start reconstructing
+the optimal solution. However, we observe an interesting
+special property of the subproblem state diagram, which allows
+us to output the optimal solution as early as possible.
+First, since a backward pointer pred jumps at most 3 steps,
+any solution has to pass through at least one of C[k−1],
+C[k−2],o rC[k−3]. Meanwhile, each entry of C[·]has
+exactly one backward pointer (except the ﬁrst entry). Suppose
+we trace the solution backward with C[k−1],C[k−2], and
+C[k−3]as the starting point, respectively, and the 3 traces
+ﬁrst meet at some C[i]. AfterC[i], the 3 traces will always
+stay together. This means that the common part of the 3 traces
+must be a preﬁx of each trace, and it must be a preﬁx of the
+optimal solution, thus can be outputted.
+On the other hand, consider any C[j]forj<i in the
+pruned array. We will show that ref[j]=1 . Obviously,
+ref[j]>0since we have pruned all entries with ref[j]=0 .
+Meanwhile, observe that no backward pointers jump over C[i],
+sinceC[i]is common to all 3 traces by deﬁnition (note that
+there is no other trace). Thus, all references to C[j]must come
+from some entry before C[i](including C[i]), which means
+that the total number of references to C[0],...,C[i−1]must
+equal to the total number of entries that have not been pruned
+inC[0],...,C[i], minus 1 (the ﬁrst entry does not have a
+backward pointer), which equals to the number of entries in
+C[0],...,C[i−1]. Thus, every C[j],j<i must have reference
+count exactly equal to 1, since if some entry has 2 or more
+references, then there must be another with 0 reference, which
+violates the precondition that all such entries have already been
+pruned.
+The above observations imply that the structure of the
+C[·]array (implemented as a list) has a very special form,
+as illustrated in Figure 9. Therefore, we can output the “tail”
+part as soon as possible. After outputting the corresponding
+180 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 9 ---
+C[i] C[k−3]C[k−2]C[k−1] C[0] ······ ···
+Fig. 9. The structure of C[·].
+solution, the “tail” can also be deleted (thus, the real picture
+as maintained by the algorithm does not have the tail).
+Since we implement C[·]as a list, the early-output algo-
+rithm is actually quite simple, as illustrated in Algorithm 3.
+The algorithm also takes amortized constant time since each
+entry ofC[·]is deleted at most once.
+Algorithm 3 EARLY -OUTPUT(C[·])
+1:head←the ﬁrst entry in C[·];
+2:next←the second entry in C[·];
+3:whileref[head]=1 andref[next]=1 do
+4: ifnext < k −3then
+5: output the corresponding piece of C[head];
+6: discardC[head];
+7:head←next ;
+8:next←the next entry after C[next];
+9: end if
+10: end while
+Note that the non-tail part of C[·]can still get very long,
+and linear in nin the worst case. However, such cases only
+happen on contrived inputs. In practice, the non-tail part is
+very short (usually 3 or 4 entries).
+Theorem 1: Our algorithm solves the mixed-type PLA
+problem optimally, spending amortized O(1)time per data
+point in the stream. It outputs the partial optimal solution as
+early as possible. Its worst-case space complexity is O(n).
+V. E XPERIMENTS
+A. Experimental setup
+In this section, we report our experimental ﬁndings on a
+variety of real-world data sets. Like prior work [5], [7] on the
+PLA problem, we used the sea surface temperature data3which
+consists210851 temperature readings with 10-minute intervals.
+In addition, we also picked 8 representative data sets from the
+UCR time series data archive4. These data sets exhibit different
+characteristics in terms of smoothness, stationarity, etc.
+We compared four algorithms: (1) Swing ﬁlter , (2) Slide ﬁl-
+ter, (3) Cont-PLA , and (4) Mixed-PLA , where (1) is a heuristic
+algorithm introduced in [5] that generates a suboptimal disjoint
+PLA; (2) is the optimal disjoint PLA algorithm of O’Rourke
+[4] which was rediscovered in [5]; (3) is the optimal continuous
+PLA algorithm of Hakimi and Schmeichel [6]; and (4) is our
+algorithm. All experiments were conducted on a machine with
+16G RAM and a 3.00GHz processor.
+3http://www.pmel.noaa.gov/tao
+4http://www.cs.ucr.edu/˜eamonn/time series data/B. PLA size
+We ﬁrst measure the size of the generated PLAs of these
+algorithms for a given /lscript∞-errorε. We ﬁrst found the maximum
+and minimum value in each data set and computed their
+difference. Then we set εto be0.5%,1%,...,5%of this
+difference and ran each of the 4 algorithms. The resulting PLA
+sizes for the 9 data sets are shown in Figure 10. For ease of
+comparison, we have normalized their sizes with that of Slide
+ﬁlter being 1.
+From the plots, we see the following trends. First, Swing
+ﬁlter generates the largest PLA and is worse than the other
+algorithms by a large margin. Between Slide ﬁlter and Cont-
+PLA, the two algorithms that generate the optimal disjoint and
+continuous PLAs respectively, there is no clear winner, with
+perhaps Cont-PLA being better on more cases, and the relative
+advantage seems to depend on both the data set and the choice
+ofε. Finally, Mixed-PLA consistently beats Slide ﬁlter and
+Cont-PLA by roughly 15%.
+In terms of /lscript∞-error, all algorithms exactly attain the given
+εas they all try to minimize the PLA size within the allowed
+/lscript∞constraint. We also looked at the /lscript2-error of the PLAs
+returned by the 4 algorithms. Note that to be fair, we should
+compare PLAs of the same size, so we plot the results in the
+plane with /lscript2-error and the PLA size as the two dimensions,
+and the results on two of the data sets are shown in Figure
+11(a) and 11(b) (results on other data sets are similar). Note
+that the points are not aligned since we cannot control the PLA
+size (we controlled the /lscript∞-errorε). To our pleasant surprise,
+Mixed-PLA seems to yield the smallest /lscript2error, although none
+of these algorithms really takes /lscript2-error into consideration.
+C. Space and time
+Next, we investigate the space and time costs of the 4
+algorithms. The space and time costs of these algorithms
+are not sensitive to data characteristics, so we only report
+the results on the sea surface temperature data set, which
+is the largest among the 9. We ﬁrst vary ε, and plot the
+average update cost per data record in Figure 11(c). Recall that
+theoretically, all algorithms have O(1)amortized update time.
+In practice, the worst algorithm in terms of quality (i.e., PLA
+size) usually is also the fastest. The Mixed-PLA algorithm
+is slowest, due to the need of running up to 5 instances of
+the visible region algorithm. Anyway, all algorithms are quite
+efﬁcient, with the average update time per data record below 2
+microsecond. We also have checked the update cost over time
+(Figure 11(d)), and are assured that it is not affected by n, the
+length of the time series.
+Although we do not have a good worst-case bound on the
+space usage, in reality the space usage is low for all algorithms.
+In Figure 11(e) we plot the maximum space usage for different
+values of ε. Again, algorithms with lower quality tend to use
+smaller space. Our algorithm uses the most space, but still it
+is just around 1KB. In Figure 11(f), we plot the space usage
+over time. Again, the space usage does not increase as n.
+Although our algorithm uses more space and time than the
+previous algorithms, these are just one-time costs, while the
+beneﬁts of a smaller PLA (with the same /lscript∞-error and smaller
+/lscript2-error) are long-term, reducing the cost of any downstream
+181 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 10 ---
+0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.811.21.41.61.82
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(a) sea surface temperature0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.80.911.11.21.31.41.51.61.7
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(b) ucr:Lighting20.5 1 1.5 2 2.5 3 3.5 4 4.5 50.80.911.11.21.31.41.51.61.7
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(c) ucr:Lighting7
+0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.70.80.911.11.21.31.41.51.6
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(d) ucr:wafer0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.70.80.911.11.21.31.41.51.6
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(e) ucr:Cricket-X0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.70.80.911.11.21.31.41.51.6
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(f) ucr:Cricket-Y
+0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.80.911.11.21.31.41.51.6
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(g) ucr:Cricket-Z0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.70.80.911.11.21.31.41.51.6
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(h) ucr:FaceFour0.5 1 1.5 2 2.5 3 3.5 4 4.5 50.70.80.911.11.21.31.41.5
+ε (% of data range)relative PLA sizeSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(i) ucr:Mote
+Fig. 10. Normalized PLA size
+processing including time series analysis, clustering, indexing,
+similarity search, storage, etc. In addition, the space and time
+costs are still very low, with 1KB of working space and
+2 microsecond of processing time, these costs are almost
+negligible compared to their long-term beneﬁts.
+D. Output delay
+Finally, we examine the effectiveness of the early-output
+technique, and see how much delay the algorithm has when
+returning the PLA. We have tested all 9 data sets, with ε=5 % ,
+and recorded maximum delay when the segments of PLA are
+outputted over the entire time series. Table I shows that the
+early-output technique is highly effective, with the maximum
+delay being just 3 or 4 segments.
+Data set a b c d e f g h i
+Delay 4 3 2 3 3 3 3 3 2
+TABLE I. M AXIMUM OUTPUT DELAYVI. L OWER BOUND
+Our algorithm has very small space overhead as shown
+in the experiments, but its worst-case space complexity is
+stillO(n). In this section, we show that this is inherently
+unavoidable, by proving corresponding a lower bound. In
+addition, we show that this is not speciﬁc to the mixed-type
+PLA problem. It applies to the continuous and disjoint PLA
+problem as well. In fact, we consider the following simple
+problem, which is a special case of the mixed-type, continuous,
+or the disjoint PLA problem, so lower bounds proved for this
+problem also hold for the more general problems.
+Problem 3 (One-line approximation): Given a time se-
+ries stream S=( (x1,y1),...,(xn,yn))wherex1<x 2<
+···<x n, and an error ε, the goal is to ﬁnd a linear function
+fsuch that |f(xi)−yi|≤εfor alli. Return “no solution” if
+such anfdoes not exist.
+To get a space lower bound for the one-line approximation
+problem, we use a reduction from the INDEX problem in
+communication complexity. In the INDEX problem, Alice has
+an array A[·]ofnbits, and Bob has an index j. Bob needs
+to know the value of A[j], and Alice can only send one
+182 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 11 ---
+10410510/g237410/g237310/g2372
+PLA sizemean square errorSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(a)l2-error on sea surface temperature10210/g237310/g237210/g2371
+PLA sizemean square errorSwing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(b)l2-error on ucr data: Lighting20.5 1 1.5 2 2.5 3 3.5 4 4.5 500.511.522.5
+ε(% of the data range)time( μs)Swing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(c) Average update cost
+0 0.5 1 1.5 2
+x 10500.511.522.5
+series lengthupdate time( μs)Swing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(d) Update cost over time0.5 1 1.5 2 2.5 3 3.5 4 4.5 500.511.52
+ε(% of the data range)space(KB)Swing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(e) Maximum space usage0 0.5 1 1.5 2
+x 10500.20.40.60.811.21.41.61.82
+series lengthspace(KB)Swing filter
+Slide filter
+Cont/g237PLA
+Mixed/g237PLA
+(f) Space usage over time
+Fig. 11. /lscript2-error, space and time cost
+message to Bob. It is well known that the INDEX problem
+has communication complexity Ω(n)[23].
+Theorem 2: The worst-case space complexity of the one-
+line approximation problem is Ω(n).
+Proof: (sketch) Let Abe any algorithm for the one-
+line approximation problem. The reduction from the INDEX
+problem to the one-line approximation problem consists of the
+following steps.
+1) First, Alice constructs an instance of the one-line
+approximation problem S=(q1,...,q n)from her
+input array A[·]. More precisely, for i=1,...,n ,
+she creates a point qi=(i,yi), where
+yi=/braceleftbiggi(i+1)/2+δifA[i]=1
+i(i+1)/2 ifA[i]=0,
+whereδ>0is a sufﬁciently small constant.
+2) Alice runs algorithm AonSwithε=n2. When
+Shas processed all the npoints, Alice sends the
+memory content of Ato Bob.
+3) Let p∗=(t∗,m∗)wheret∗=j+1/2andm∗=
+ε−j2/2+δ/2. Bob creates two data points qn+1=
+(n+1,n2+m∗+(n+1)t∗)andqn+2=(n+2,−n2+
+m∗+(n+2)t∗).
+4) After receiving the memory content of Afrom Alice,
+Bob continues the execution of Ato take two more
+pointsqn+1andqn+2. Then Bob asks Awhether a
+solution to the one-line approximation problem exists.
+If the answer is yes, Bob declares A[j]=1 , otherwise
+A[j]=0 .
+It is obvious that in this reduction, the communication cost
+is a lower bound on the memory usage of A, so the space
+complexity of AisΩ(n).mt
+δδ
+Fig. 12. The reduction.
+Below, we show the correctness of the reduction. Due to
+space constraint, we only sketch the high-level ideas and leave
+out the tedious calculations.
+We write any linear function in the form f=−tx+m,
+and consider the parameter space (t,m). The requirement of
+fapproximate a point (xi,yi)withinεerror translates to the
+constraint yi−ε≤−txi+m≤yi+ε, which corresponds to
+a slab (i.e., the region bounded by two parallel lines) in the
+parameter space. Thus, the one-line approximation problem on
+then+2data points has a solution iff the n+2corresponding
+slabs have a nonempty intersection in the parameter space.
+The intersection of the slabs corresponding to q1,...,q n
+will look like the left ﬁgure in Figure 12. We call this region
+R. The two slabs corresponding to qn+1andqn2have an
+intersection that is a skinny parallelogram whose bottom vertex
+is exactly p∗, as shown in the middle ﬁgure of Figure 12. The
+position of the parallelogram is determined by the value of j
+held by Bob. We can set the value of δsuch that, if A[j]=0 ,
+the parallelogram will not intersect R, but ifA[j]=1 ,i t
+will intersect R(see the dashed lines in the right ﬁgure of
+183 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 12 ---
+Figure 12). Thus, deciding whether all the n+2slabs have a
+nonempty intersection will also tell us whether A[j]=1 or0.
+As the one-line approximation problem is a special case
+of the mixed-type, continuous, and disjoint PLA problem, the
+same lower bounds also hold for these problems.
+Corollary 1: The worst-case space complexity of the
+mixed-type, continuous, and disjoint PLA problem is Ω(n).
+VII. C ONCLUSION
+In this paper, we have revisited the classical PLA problem
+over streaming time series data, and presented an online
+algorithm that truly optimizes the representation size of the
+PLA. The algorithm has O(1)update cost per data record, and
+uses small working space. The worst-case space complexity is
+O(n), but the space usage on all real-world data sets is very
+low. We have also complemented this by a space lower bound
+ofΩ(n)showing that no algorithm can always guarantee small
+working space.
+REFERENCES
+[1] S. H. Cameron, “Piece-wise linear approximations,” DTIC Document,
+Tech. Rep., 1966.
+[2] C. Aggarwal, “On abnormality detection in spuriously populated data
+streams,” in Proc. SIAM International Conference on Data Mining ,
+2005.
+[3] I. Assent, P. Kranen, C. Baldauf, and T. Seidl, “Anyout: Anytime outlier
+detection on streaming data,” in Proc. International Conference on
+Database Systems for Advanced Applications , 2012.
+[4] J. O’Rourke, “An on-line algorithm for ﬁtting straight lines between
+data ranges,” Communications of the ACM , vol. 24, no. 9, 1981.
+[5] H. Elmeleegy, A. K. Elmagarmid, E. Cecchet, W. G. Aref, and
+W. Zwaenepoel, “Online piece-wise linear approximation of numerical
+streams with precision guarantees,” in Proc. International Conference
+on V ery Large Data Bases , 2009.
+[6] S. L. Hakimi and E. F. Schmeichel, “Fitting polygonal functions
+to a set of points in the plane,” CVGIP: Graph. Models Image
+Process. , vol. 53, no. 2, pp. 132–136, 1991. [Online]. Available:
+http://dx.doi.org/10.1016/1049-9652(91)90056-P
+[7] I. Lazaridis and S. Mehrotra, “Capturing sensor-generated time series
+with quality guarantees,” in Proc. IEEE International Conference on
+Data Engineering , 2003.
+[8] D. Wang, N. Huang, H. Chao, and R. Lee, “Plane sweep algorithms
+for the polynomial approximation problems with applications,” in Proc.
+International Symposium on Algorithms and Computation , 1993.
+[9] M. Goodrich, “Efﬁcient piecewise-linear function approximation using
+the uniform metric,” in Proc. Annual Symposium on Computational
+Geometry , 1994.
+[10] D. Z. Chen and H. Wang, “Approximating points by a piecewise linear
+function,” Algorithmica , vol. 66, pp. 682–713, 2013.
+[11] H. V . Jagadish, N. Koudas, S. Muthukrishnan, V . Poosala, K. C. Sevcik,
+and T. Suel, “Optimal histograms with quality guarantees,” in Proc.
+International Conference on V ery Large Data Bases , 1998.
+[12] S. Guha, N. Koudas, and K. Shim, “Approximation and streaming
+algorithms for histogram construction problems,” ACM Transactions on
+Database Systems , vol. 31, no. 1, pp. 396–438, 2006.
+[13] B. Aronov, T. Asano, N. Katoh, K. Mehlhorn, and T. Tokuyama,
+“Polyline ﬁtting of planar points under min-sum criteria,” International
+Journal of Computational Geometry & Applications , vol. 16, no. 2-3,
+pp. 97–116, 2006.
+[14] E. Keogh, S. Chu, D. Hart, and M. Pazzani, “An online algorithm for
+segmenting time series,” in Proc. IEEE International Conference on
+Data Mining , 2001.[15] T. Palpanas, M. Vlachos, E. Keogh, D. Gunopulos, and W. Truppel,
+“Online amnesic approximation of streaming time series,” in Proc. IEEE
+International Conference on Data Engineering , 2004.
+[16] D. Raﬁei, “On similarity-based queries for time series data,” in Proc.
+IEEE International Conference on Data Engineering , 1999.
+[17] B. Yi and C. Faloutsos, “Fast time sequence indexing for arbitrary lp-
+norms,” in Proc. International Conference on V ery Large Data Bases ,
+2000.
+[18] I. Popivanov and R. J. Miller, “Similarity search over time series
+data using wavelets,” in Proc. IEEE International Conference on Data
+Engineering , 2002.
+[19] K. Chakrabarti, E. J. Keogh, S. Mehrotra, and M. J. Pazzani, “Lo-
+cally adaptive dimensionality reduction for indexing large time series
+databases,” ACM Transactions on Database Systems , vol. 27, no. 2, pp.
+188–228, 2002.
+[20] Y . Cai and R. Ng, “Indexing spatio-temporal trajectories with chebyshev
+polynomials,” in Proc. ACM SIGMOD International Conference on
+Management of Data , 2004.
+[21] Q. Chen, L. Chen, X. Lian, Y . Liu, and J. X. Yu, “Indexable PLA for
+efﬁcient similarity search,” in Proc. International Conference on V ery
+Large Data Bases , 2007.
+[22] H. Imai and M. Iri, “An optimal algorithm for approximating
+a piecewise linear function,” Information Processing Letters ,
+vol. 9, no. 3, pp. 159–162, 1986. [Online]. Available:
+http://ci.nii.ac.jp/naid/110002673423/en/
+[23] E. Kushilevitz and N. Nisan, Communication Complexity . Cambridge
+University Press, 1997.
+184 Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on April 14,2026 at 10:32:04 UTC from IEEE Xplore.  Restrictions apply. 

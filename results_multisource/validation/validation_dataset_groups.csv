@@ -1,0 +1,13 @@
+dataset_kind,dataset,alignment_group,source_count,per_source_point_count,intersection_timestamp_count,union_timestamp_count,shared_grid_ratio,is_group_aligned,is_each_source_clean
+aligned,Bitcoin,Bitcoin_scenario_0_value,2,Bitcoin_Open_virtual_0/value:400;Bitcoin_Open_virtual_1/value:400,400,400,1,1,1
+aligned,CricketX,CricketX_scenario_0_value,4,CricketX_0/value:300;CricketX_1/value:300;CricketX_2/value:300;CricketX_3/value:300,300,300,1,1,1
+aligned,Geolife,Geolife_scenario_0_value,4,000_20081023025304_altitude/value:244;000_20081023025304_latitude/value:244;000_20081023025304_longitude/value:244;000_20081024020959_latitude/value:244,244,244,1,1,1
+aligned,Lightning2,Lightning2_scenario_0_value,4,Lightning2_0/value:400;Lightning2_1/value:400;Lightning2_2/value:400;Lightning2_3/value:400,400,400,1,1,1
+aligned,Lightning7,Lightning7_scenario_0_value,4,Lightning7_0/value:319;Lightning7_1/value:319;Lightning7_2/value:319;Lightning7_3/value:319,319,319,1,1,1
+aligned,Wafer,Wafer_scenario_0_value,4,Wafer_0/value:152;Wafer_1/value:152;Wafer_2/value:152;Wafer_3/value:152,152,152,1,1,1
+unaligned,Bitcoin,Bitcoin_scenario_0_value,2,Bitcoin_Open_virtual_0/value:267;Bitcoin_Open_virtual_1/value:300,201,366,0.549180327869,0,1
+unaligned,CricketX,CricketX_scenario_0_value,4,CricketX_0/value:201;CricketX_1/value:225;CricketX_2/value:240;CricketX_3/value:250,121,295,0.410169491525,0,1
+unaligned,Geolife,Geolife_scenario_0_value,4,000_20081023025304_altitude/value:320;000_20081023025304_latitude/value:267;000_20081023025304_longitude/value:300;000_20081024020959_latitude/value:203,1,595,0.00168067226891,0,1
+unaligned,Lightning2,Lightning2_scenario_0_value,4,Lightning2_0/value:267;Lightning2_1/value:300;Lightning2_2/value:320;Lightning2_3/value:333,161,393,0.409669211196,0,1
+unaligned,Lightning7,Lightning7_scenario_0_value,4,Lightning7_0/value:213;Lightning7_1/value:240;Lightning7_2/value:255;Lightning7_3/value:266,129,313,0.41214057508,0,1
+unaligned,Wafer,Wafer_scenario_0_value,4,Wafer_0/value:102;Wafer_1/value:114;Wafer_2/value:122;Wafer_3/value:127,62,149,0.41610738255,0,1

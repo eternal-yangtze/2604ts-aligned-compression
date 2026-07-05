@@ -1,0 +1,1527 @@
+--- PAGE 1 ---
+leSAX Index: A Learned SAX Representation Index
+for Time Series Similarity Search
+Guozhong Li∗, Byron Choi†, Rundong Zuo†, Sourav S Bhowmick‡, and Jianliang Xu†
+*CEMSE Division, King Abdullah University of Science and Technology, Thuwal, Saudi Arabia
+†Department of Computer Science, Hong Kong Baptist University, Hong Kong SAR
+‡School of Computing Engineering, Nanyang Technological University, Singapore
+∗guozhong.li@kaust.edu.sa,†{bchoi, csrdzuo, xujl }@comp.hkbu.edu.hk,‡assourav@ntu.edu.sg
+Abstract —Time series similarity search (TSSS) is a funda-
+mental task across various applications, including classification,
+motif discovery, and anomaly detection. However, existing iSAX-
+based index methods, while known for their efficiency, often
+rely on hand-crafted techniques ( e.g., PAA and SAX) for z-
+normalized time series data. However, these techniques do not
+fully exploit the full representation space and pose challenges to
+indexing. In this paper, we propose a learned index approach
+for TSSS. Specifically, we introduce SAXnet, a novel two-stage
+neural network that generates the learned SAX representa-
+tion ( leSAX representation ) for both z-normalized and non-z-
+normalized time series data. The benefits of SAXnet are threefold:
+1⃝full exploitation of latent space, 2⃝preservation of time series
+shapes and global information for indexing, and 3⃝elimination
+of the need for hand-crafted techniques. We then propose
+leSAX index, a novel learned SAX representation index, which
+consists of a leSAX tree and a learned index. The distribution of
+the leSAX representations in the leSAX tree is adjusted to achieve
+a near-uniform distribution for index efficiency. Furthermore,
+we propose a learned index structure that works alongside
+the leSAX tree, applied recursively in case of large index leaf
+nodes. We have conducted comprehensive experiments on exact
+similarity search using our SAXnet and leSAX index on both
+real and synthetic time series datasets. The results demonstrate
+that our leSAX method outperforms state-of-the-art methods in
+efficiency, achieving performance improvements ranging from
+3.6×to 17×.
+Index Terms —Time series similarity search, Learned SAX
+representation, Learned index
+I. I NTRODUCTION
+The volume of time series data has grown significantly
+due to the increasing number of applications in diverse fields
+such as astrophysics, biology, healthcare, and the Internet of
+Things (IoT) [9], [25]. Time series similarity search (TSSS)
+is a fundamental task in time series data analysis, which is
+critical to various applications including classification, motif
+discovery, and anomaly detection [12], [14], [15], [20], [21],
+[26]. As a result, TSSS continues to be a significant topic in
+the database research community [30], [34], [35], [42].
+One of the most well-received approaches to solving
+TSSS is to construct index structures, such as iSAX-based
+indexes [19], [27]–[29], [37], [42], SFA index [36], and
+DSTree [43]. For more details on these indexing methods,
+we refer interested readers to two excellent survey papers [4],
+[5]. Existing indexing methods for similarity search assume
+z-normalized time series and then require hand-crafted ap-
+0z-normalized(a) raw time series
+0 (b) its PAA representation
+00011 1
+10
+00011 1 (c) its iSAX representa-
+tion
+Fig. 1. The generation of the iSAX representation of a z-normalized raw time
+series, using 3 subsequences and each subsequence has 2 bits, where Sis the
+number of subsequences and Bis the number of bits in each subsequence.
+proximation techniques, e.g., PAA [8]1, SAX [18]2, SFA [36],
+and EAPCA [43]. In particular, iSAX-based indexes, one of
+the most popular index methods, e.g., iSAX 2.0, Paris, and
+MESSI [1], [27], [28], all employ PAA and SAX techniques
+to obtain the iSAX representation. Figure 1 shows a z-
+normalized raw time series instance along with its PAA and
+iSAX representations, which are used by iSAX-based indexes.
+Challenges. The representations of z-normalized time se-
+ries data obtained by hand-crafted techniques are inefficient.
+Specifically, there are three main challenges with iSAX-based
+indexes. 1⃝Local information: The iSAX-based indexes use
+hand-crafted approximation techniques, where data engineers
+pick the values for their parameters ( e.g., the number of
+subsequences Sand the number of bits Bin Figure 1)
+that are specific to the data and difficult to fine-tune. They
+divide time series into equal-length segments (Figure 1(b))
+and predetermined regions (Figure 1(c)). This approach results
+in iSAX representations that capture only local information
+within subsequences. 2⃝Limitation by z-normalization:
+The iSAX-based indexes limit time series exclusively with
+z-normalization . Since z-normalization transforms the mean
+value of time series instance to 0, the utilization of the full
+representation space has not been considered. This leads to
+some iSAX leaf nodes remaining empty, as certain represen-
+tations like {01,01,01}are unattainable (Figure 2(b) shows
+0).3⃝Query time variability: The efficiency of querying in
+iSAX-based indexes varies greatly, as studied by the database
+1PAA reduces the dimensionality of a time series by dividing it into equal-
+sized segments and representing each segment with its mean value.
+2SAX transforms a time series into a symbolic representation by first
+applying PAA and then mapping the segment means to discrete symbols based
+on predefined intervals.
+19952025 IEEE 41st International Conference on Data Engineering (ICDE)
+2375-026X/25/$31.00 ©2025 IEEE
+DOI 10.1109/ICDE65448.2025.001522025 IEEE 41st International Conference on Data Engineering (ICDE) | 979-8-3315-3603-9/25/$31.00 ©2025 IEEE | DOI: 10.1109/ICDE65448.2025.00152
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 2 ---
+Root
+{0*, 0*,1*}{0*, 1*, 1*} {0*, 1*, 0*}
+{01, 1*, 1*}
+{01, 1 1, 1*}{01, 10, 1*}
+{01, 10, 10} {01, 10, 1 1}(a) iSAX index structure
+ (b) iSAX representation
+distribution
+(c) leSAX representa-
+tion distribution
+Fig. 2. (a) An iSAX index (partial), (b) the distribution of iSAX repre-
+sentations and (c) the distribution of leSAX representations on the synthetic
+dataset with 100GB. (Remarks: S= 3 subsequences and B= 2 bits in each
+subsequence.)
+Time series
+feature learningleSAX representation
+learning
+raw time series1st stage 2nd stage
+leSAX
+representation[0.85,...,1.23]
+latent
+representationSAXnet
+{01, 00,01}
+Fig. 3. The overview of our two-stage neural network, called SAXnet.
+(First stage: latent representation learning. Second stage: leSAX representation
+learning.)
+research community [4], [5], [43]. While some nodes ( e.g.,
+{0∗,0∗,1∗}) are retrieved efficiently, the remaining nodes,
+especially those near the maximum depth of the iSAX tree,
+may exhibit worst-case time complexity O(1 +S×(B−1)),
+as demonstrated by the representation {01,10,10}(shown
+in Figure 2(a)). This challenge is further illustrated with a
+100GB synthetic dataset,3, which exhibits a skewed andsparse
+distribution, affecting iSAX-based methods.
+Recently, learned index techniques [6], [16] have emerged
+as a new direction for significantly improving query efficiency,
+but not yet investigated in the context of TSSS. Nonetheless,
+there are two unique challenges in proposing a learned index
+solution for TSSS. 1⃝The first challenge is that current
+learned index methods [24], [32], [40] are primarily concerned
+with either the one-dimensional (1D) or spatial (2D) data,
+whereas the dimensions of time series evaluated in previous
+TSSS [28], [42] typically range from 96to512.2⃝The
+second challenge is that the non-uniform distribution of the
+data indexed by leaf nodes, as exemplified in Figure 2(b).
+The existing learned index methods [6], [10], [44] segment
+the cumulative distribution function (CDF) curve into several
+sub-curves to optimize the fit of the learned model for each
+segment. However, the overall CDF curve may follow a non-
+linear pattern, resulting in an inefficient and deep hierarchical
+learned index.
+Our solutions. This paper is the first work to propose the
+learned SAX representation index (called, leSAX index) for
+TSSS. We demonstrate that machine learning methods can
+clearly improve the efficiency of the well-received iSAX-based
+indexes for time series.
+First, we propose SAXnet, a two-stage neural network
+designed to learn the SAX representation (the leSAX repre-
+sentation), optimized to fulfill specific objectives (illustrated
+3The size of 100 million time series instances with length 256 is about
+100GB.
+learned
+indexleSAXrepresentation
+correct prediction{00, 01,01}utilize leSAX treeleSAX index
+raw time
+seriesquery
+1 42
+of query
+Legend in leSAX representations
+the query result leSAX tree :Case 1:retrieve3
+wrong predictionCase 2:
+14432Fig. 4. (One layer) leSAX index, namely the spillover structure (shown in
+the dotted box), consisted of a learned index and a leSAX tree.
+learned
+indexleSAX tree
+leSAX index
+(layer 1)
+learned
+indexleSAX index
+(layer 2)leSAX treeleSAXrepresentation{00, 01,01}query
+of query
+recursively
+indexed
+learned
+indexlarge index
+leaf nodes
+...
+Fig. 5. Multi-layer leSAX index designed to handle large leaf nodes
+efficiently. Additional layers refine search granularity, ensuring balanced
+distribution and optimal query performance.
+in Figure3). The first stage utilizes an autoencoder network
+topreserve the shape of raw time series and their similarity
+for the semantic latent representation. In the second stage, the
+latent representation is then input into another autoencoder to
+learn a leSAX representation that utilizes the full representa-
+tion space ,i.e., without being restricted by the requirement of
+z-normalization. Furthermore, since SAXnet learns the SAX
+representation from the entire time series data, the learned
+representation encompasses more global information and is
+not limited by hand-crafted approximation techniques.
+Second, we propose the leSAX index (one layer shown
+in Figure 4), which is a spillover structure consisted of a
+leSAX tree alongside a learned index to achieve both efficiency
+and accuracy for TSSS. Once the leSAX representations
+are learned by SAXnet, we introduce a novel leSAX order
+to determine the arrangement of leSAX representations. We
+propose a cost-based method to initialize a leSAX tree. We
+further propose a strategy to attain a leSAX tree whose leaf
+nodes’ data follow a nearly uniform distribution, characterized
+by a roughly linear CDF , thereby facilitating an efficient and
+effective learned index. Finally, a learned index is constructed
+for the leSAX tree to further optimize query efficiency. Fur-
+thermore, in cases where a leaf node indexes many raw time
+series, leading to potential inefficiency, we introduce additional
+layers of the leSAX index as shown in Figure 5. From our
+experiments, we observe that the leaf nodes of a 2-layer
+leSAX index contain at most only 2000 raw time series (from
+a synthetic dataset of 100 million time series), which is small
+enough (0.002%) for efficient query. This small size ensures
+efficient query and demonstrates the effectiveness.
+1996
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 3 ---
+Finally, we conducted extensive experiments on approxi-
+mate similarity search using both real and synthetic datasets.
+We found that our leSAX index is more efficient when com-
+pared to SOTAs. In particular, our leSAX index outperforms
+iSAX-PAA (by 5.3x-17.2x), iSAX-DEA (by 4.2x-6.8x), and
+DSTree (by 3.6x-4.8x) in overall efficiency. Moreover, we
+demonstrate the superiority of the leSAX representation com-
+pared to other well-known representations. The effectiveness
+of our leSAX method is consistently higher across both real
+and synthetic datasets (both with and without z-normalization)
+compared to all the aforementioned methods.
+In all, the contributions are summarized as follows:
+•We propose a novel two-stage neural network, called
+SAXnet, which learns the leSAX representation that
+simultaneously preserves the similarity of time series,
+captures the global information, and exploits the full
+representation space.
+•We systematically organize the leSAX representations
+using a leSAX order, followed by a cost-based initializa-
+tion of a leSAX tree. We then redistribute leaf nodes to
+achieve a near-uniform distribution, enabling an efficient
+learned index.
+•We propose a novel multi-layer learned index for time
+series similarity search (TSSS), designed as a spillover
+structure composed of the leSAX tree and its learned
+index to achieve both effectiveness and efficiency.
+•We conduct extensive experiments on well-known real
+and synthetic datasets (with and without z-normalization)
+to demonstrate the efficiency and effectiveness of our
+leSAX representations.
+II. P RELIMINARIES AND RELATED WORK
+In this section, we first introduce some preliminaries and the
+problem statement of time series similarity search (TSSS). We
+also review some related work on TSSS and learned indexes.
+Preliminaries . A time series (instance) T =
+(t1, . . . , t i, . . . , t N)is a sequence of ordered values where
+Nis the length (dimensionality) of T, and each ti∈R
+fori= 1,2, . . . , N . We denote a time series dataset as
+D={T1, . . . , T M}=TM×N, where Mis the number of
+time series (instance) in the dataset.
+Time series similarity search (TSSS) aims to find the K-
+nearest neighbors of a given query time series. More formally,
+given an integer K, a time series dataset D, and a query time
+series Q, aK-nearest neighbor (KNN) query retrieves a set
+A={S1, S2, . . . , S K} ⊆Dsuch that for any S∈Aand
+anyS′∈D\A, we have d(Q, S)≤d(Q, S′), where d(Q, S)
+denotes the Euclidean distance (ED) between QandS. While
+our method is designed based on ED for efficiency, it can be
+extended to support other distance measures such as Dynamic
+Time Warping (DTW). In this paper, we investigate an efficient
+and effective indexing method for TSSS.
+A. Indexes for Time Series Similarity Search
+The iSAX index [37] is a seminal technique for indexing
+and mining millions of time series data. It utilizes PAA [17]and SAX [18] techniques to reduce the dimensionality and
+symbolize time series, which require manual parameter tun-
+ing. Camerra et al. [1] introduced iSAX 2.0, a bulk-loading
+mechanism for iSAX. Peng et al. [28], [30] designed two
+novel iSAX indexes, MESSI and SING, which leverage on
+modern hardware, such as SIMD instructions and GPUs. To
+improve PAA, Wang et al. [42] proposed deep embedding
+approximation (DEA) for building the iSAX index. Zhang
+et al. [47] observed that the iSAX index tree can become
+very deep due to its small fan-out. They proposed TARDIS,
+a distributed iSAX indexing framework for querying billion-
+scale time series. SFA index [36], on the other hand, utilizes
+symbolic fourier approximation (SFA) to reduce the dimen-
+sionality and constructs a SFA trie for queries. However,
+all above-mentioned methods utilize equal-length segments,
+which may pose challenges to indexing, as discussed in
+Section I. Wang et al. [43] proposed DSTree, which utilizes
+dynamic segmentation adaptive to the data, along with EAPCA
+representation of time series, to save both space and time in
+indexing. Recently, Xiong [45] proposed CIVET, a method
+designed to efficiently support variable-length TSSS. Readers
+interested in a general overview of TSSS may refer to two
+excellent review papers [4], [5].
+B. Learned Index
+Learned index structures by Kraska et al [10] have shown
+superior performance compared to traditional database in-
+dexes, such as B+ trees. Recently, an open-source unified
+benchmark [23] for several learned and SOTA traditional
+index structures on real-world datasets has been presented.
+Interested readers can refer to this benchmark for further
+details. ALEX [2] and PGM-index [6] are novel methods with
+a support not only point and range queries but also some
+update operations. However, while these methods achieve
+high lookup performance, they may not guarantee imprecise
+results. Additionally, LIPP [44] utilizes a dynamic adjustment
+strategy to determine the height of the index tree. The Z-order
+Model (ZM) index [40] incorporates a Z-order space-filling
+curve and a staged learning model, supporting both point
+and range queries on spatial data. Recently, learned indexes
+have been proposed for KNN queries on spatial data [32]
+and for arbitrary spatial data with LISA index [16], which
+utilizes a generated searchable data layout for disk pages.
+Flood [24] and Tsunami [3] are learned multi-dimensional
+indexes that optimize the searchable data layout by considering
+not only the data, but also the queries. Zhang et al. [46] applied
+six general transformations and optimizations to extend in-
+memory learned indexes for disk-based storage systems. Their
+partitioning strategies are not designed for high-dimensional
+data, such as time series data. For instance, they do not
+consider distance-preserving representations, which facilitate
+efficient similarity search. To our knowledge, a learned index
+for TSSS has not been proposed before, and this paper takes
+the first step in introducing a learned index for TSSS.
+1997
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 4 ---
+III. LESAX REPRESENTATION
+In this section, we first analyze the inherent limitations of
+the iSAX representation, and then propose a two-stage neural
+network, SAXnet, to learn our leSAX representation.
+A. Inherent limitations of iSAX representation
+The process of generating existing iSAX representations is
+illustrated in 1⃝and 2⃝of Figure 6. These representations
+involve evenly dividing the raw time series into subsequences
+using PAA and symbolizing them into regions using SAX. As
+discussed in Section I, existing iSAX representations do not
+fully utilize the representation space and capture only the local
+information . We formalize the issue in Theorem 1.
+Theorem 1: Given any raw time series T∈RNunder
+z-normalization, its iSAX representation iSAX (T)∈RS·B
+(where typically S·B≪N) is generated by PAA and SAX
+techniques with S≥2subsequences and B≥1bits in each
+subsequence:
+iSAX (T) =
+
+b1(1)···b1(B)|{z }
+1st subsequence,···, bS(1)···bS(B)|{z }
+Sth subsequence
+
+.
+Then, iSAX (T)cannot have the same first bit value in each
+subsequence, that is,
+b1(1) = b2(1) =···=bS(1) is false .
+We use proof by contradiction to establish Theorem 1.
+Proof 1: Assume that it is possible for iSAX (T)to have the
+same first bit value in each subsequence, i.e.,b1(1) = b2(1) =
+···=bS(1). For example, iSAX (T) ={00,00,01}or
+iSAX (T) ={10,10,11}. This implies that all subsequences
+ofThave average values on the same side of the mean
+(either all above or all below zero). However, since Tis z-
+normalized, its mean value is zero. Therefore, it is impossible
+for all subsequences to have means on the same side of zero
+unless Tis a constant zero sequence, which is a trivial case.
+This contradiction implies that our assumption is false, and
+thusiSAX (T)cannot have the same first bit value in each
+subsequence.
+Formally, we use SandBto denote the number of
+subsequences and the number of bits in each subsequence,
+respectively. It should be noted that the size of the iSAX
+representation space is 2S·B. However, z-normalization of time
+series data restricts the use of the full iSAX space, resulting in
+a sparse distribution of the iSAX representation, as illustrated
+in Figure 2(b). We quantify the ratio of the unused portion of
+the iSAX representation space in Theorem 2.
+Theorem 2: Consider the iSAX representation of a raw time
+series T∈RN,iSAX (T)∈RS·B, with S(≥2)subsequences
+andB(≥1)bit(s) in each subsequence. The percentage of
+unused space of iSAX representations is Pr= 21−S.
+Proof 2: The full space of the iSAX representation with S
+subsequences and Bbits in each subsequence is 2S·B. Among
+these, there are two possibilities for the first bit value in each
+subsequence (namely, 0 or 1). For each possibility, there are
+2(B−1)possible iSAX representations in each subsequence.
+similarity preservation000111
+10
+000111
+, ] [, encode
+encode
+01 00 01
+its leSAX representation
+ SAXnetits iSAX representationits iSAX representation
+its DEA  representationits PAA representationtraditional iSAX
+representation
+(Based on P AA)
+our leSAX
+representation
+(Based on SAXnet)1
+2
+3traditional iSAX
+representation
+(Based on DEA)raw time series000111
+10
+0111
+00
+global information capture
+full representation spaceFig. 6. The generations of the iSAX/leSAX representations: 1⃝A hand-
+crafted approximation with PAA and SAX techniques for its iSAX represen-
+tation{00,11,01}.2⃝A neural network to learn the DEA representation
+rather than the PAA representation, then symbolize to its iSAX represen-
+tation{01,00,11}.3⃝The leSAX representation {01,00,01}learned by
+SAXnet in the full representation space. (Remarks: S= 3 subsequences and
+B= 2 bits.)
+Thus, the total number of iSAX representations with the same
+first bit value across all subsequences is 2× 
+2B−1S=
+2×2S(B−1). Therefore, the percentage of unused iSAX
+representations is formulated as follows:
+Pr=2×2S(B−1)
+2S·B= 21−S, (1)
+where S≥2andB≥1. Since S≥2, it follows that:
+Pr= 21−S≤1
+2= 50% .
+Theorem 2 reveals that the usage percentage of iSAX
+representation space is the exponential function of Sand in-
+dependent of B. This indicates that the utilization of the iSAX
+representation space improves as the number of subsequences
+Sincreases. The following example illustrates the details.
+Example 1: The raw time series T, with length N= 27 ,
+is z-normalized shown in Figure 6. Tis divided into S= 3
+subsequences. We apply B= 2 bits to convert each subse-
+quence, namely the cardinality of SAX words is 22, namely
+00,01,10,and11. The time series Tis converted into iSAX
+representation {00,11,01}. There are at most 23×2= 64
+iSAX representations (from {00,00,00}to{11,11,11}) for
+each time series [37]. However, since the mean value of z-
+normalization is 0,21−3= 25% of the iSAX representation
+(namely, 2×23= 16 ) cannot be exploited for the iSAX
+representation, such as {01,00,00},{10,11,10}.
+Theorem 1 and Theorem 2 discussed previously reveal the
+inherent sparsity in the space of the iSAX representation. As a
+result, the average number of data indexed by the non-empty
+leaf node in the iSAX representation is higher than that of
+the representation that utilizes the full space. Therefore, the
+average query time for time series with iSAX representations
+is longer than that for representations utilizing the full space.
+B. SAXnet for leSAX representation
+Recently, semantic hashing with deep neural networks has
+been successfully applied to images [11], [22], information
+retrieval [41], and graph data [33]. Inspired by previous works
+on semantic hashing, we thus propose a neural network ( 3⃝of
+1998
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 5 ---
+Figure 6) to globally learn the SAX representation (namely,
+leSAX representation) with the full representation space to
+preserve the shape of raw time series and their similarity, for
+indexing. Our proposed neural network is designed to learn
+a global SAX representation for indexing. Figure 7 illustrates
+the architecture of our two-stage neural network, SAXnet.4
+1) Semantic latent representation: In the first stage (red
+dotted rectangle in Figure 7), we utilize a deep autoencoder
+network [42] to learn a semantic latent representation of the
+raw time series. We denote the encoder and decoder networks
+asfe(·)andfd(·), respectively. The goal of our proposed LAE
+is to maintain the shapes of time series and preserve time series
+similarity between the original space and latent space.
+Equation 2 defines the loss function LAEused to learn
+the semantic latent representation. Each Ti, fori= 1, . . . , I ,
+is an input to the autoencoder network, which is composed
+offe(·)andfd(·).Lsim is designed to preserve similarity
+between the original space and the latent space using cosine
+similarity. The decoder network fd(·)is guided by the Mean
+Squared Error (MSE) [13] as the reconstruction loss Lmse.
+The representation fe(Ti)is input to the decoder fd(·)to
+reconstruct the original time series under MSE loss.
+LAE=MX
+i=2Lsim(Ti, Ti−1) +αMX
+i=1Lmse(Ti)
+=MX
+i=2fe(Ti)·fe(Ti−1)
+∥fe(Ti)∥2· ∥fe(Ti−1)∥2−Ti·Ti−1
+∥Ti∥2· ∥Ti−1∥2
++α1
+2MX
+i=1∥Ti−fd(fe(Ti))∥2
+2 (2)
+where ∥·∥ 2denotes the L2-norm, ·denotes the inner product
+andαis a hyperparameter to balance the two parts of LAE.
+The factor1
+2in the MSE term simplifies gradient computation
+by canceling out during differentiation.
+2) Learned SAX representation: In the second stage, after
+the autoencoder is trained, we use the encoder part fe(·)to
+generate semantic latent representations, which are used as
+the input to train the hashing encoder network (blue dotted
+rectangle in Figure 7), denoted as fhe(·), for the leSAX rep-
+resentations.5We utilize a deep hashing network, guided by
+our loss function LSAX , to learn the leSAX representation.
+Equation 3 is defined to learn similarity-preserving bi-
+nary representation ( i.e., leSAX representation) utilizing the
+full representation space, under the constraint that fhe(·)∈
+{−1,1}S·B, where S·Bis the length of leSAX representation.
+LSAX =Lbsim+βLentropy +γLquantization (3)
+where βandγare hyperparameters to balance three parts in
+LSAX .
+The first part Lbsim preserves the shape of raw time series
+and similarity between the leSAX representation and their
+corresponding raw data. Lentropy increases the information
+content of the whole leSAX representations. The third part is
+the quantization loss to restrict each bit to {−1,1}. We detail
+these three terms in the following.
+4To simplify the illustration, we only present the encoder networks in both
+stages and omit the decoder networks.
+5The hashing decoder network is denoted as fhd(·).
+leSAXraw time
+seriesLayerNorm1
+ConvLayer1MaxPoolLinear1TanhLinear2LayerNorm2
+Leaky ReLU
+[0.85,...,1.23]
+latent
+representation𝒌 Stacked
+Dilated
+ResBlocks
+representation
+......Loss:
+* similarity* entropy
+* quantizationFig. 7. The overview of our two-stage neural network, called SAXnet, for
+the leSAX representation learning. First stage (red dotted rectangle): time
+series latent representation learning. Second stage (blue dotted rectangle):
+leSAX representation learning.
+Lbsim in Formula 4 preserves the similarity among all the
+time series in the leSAX representation space.
+Lbsim=MX
+i=2fhe(ˆTi)·fhe(ˆTi−1)
+∥fhe(ˆTi)∥2· ∥fhe(ˆTi−1)∥2−ˆTi·ˆTi−1
+∥ˆTi∥2· ∥ˆTi−1∥2
++λ1
+2MX
+i=1∥ˆTi−fhd(fhe(ˆTi))∥2
+2 (4)
+where ˆT=fe(T),·denotes the inner product, ∥ · ∥ 2and
+∥ · ∥ 1are the L2-norm and L1-norm, respectively. λis a
+hyperparameter to balance two parts in Lbsim.
+OurLbsim loss function minimizes the difference in similar-
+ity between the leSAX representation and latent space. Under
+the constraint that fhe(·)∈ {− 1,1}S·B, the inner product
+between fhe(Ti)andfhe(ˆTi−1)can be computed efficiently
+using the formula, fhe(ˆTi)·fhe(ˆTi−1) = (S·B−2∥fhe(ˆTi)−
+fhe(ˆTi−1)∥1), which improves the efficiency of inner product
+computation [33].
+The entropy loss, Lentropy , as defined in Equation 5,
+encourages the hashing network to make each bit have a 50%
+probability of being +1or−1.6
+Lentropy =S·BX
+k=1∥1
+IIX
+i=1bi(k)−0∥2
+2 (5)
+where S·Bdenotes the leSAX representation length and bi(k)
+denotes the kth bit value of the ith time series.
+bi(1)bi(2)···bi(k)···bi(S·B)| {z }
+the leSAX representation of ith time series
+Remark 1: Consider a set of leSAX representations, each
+comprising S·Bbits. Let pdenote the probability of each
+bit taking the values +1or−1. If each bit is independent
+andpis set 50% for both +1or−1in each bit, the set of
+leSAX representations achieve maximum entropy.
+Based on Remark 1, we adopt the frequency learned by the
+entropy loss to approximate the desired probability. 50% prob-
+ability of each bit maximizes the entropy of the leSAX repre-
+sentation, which further enhances the information learned from
+the latent space of raw time series data. Moreover, guiding the
+binary network with Lentropy to maintain an even distribution
+of+1and−1across all bits aids in constructing an effective
+index for similarity search.
+The quantization loss Lquantization can be derived as in
+Formula 6. The quantization loss can also be considered as the
+6Practically, for the final leSAX representation used in the index, values of
+−1are converted to 0.
+1999
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 6 ---
+regularizer, which chooses L1-norm rather than other higher-
+order norms to successfully accelerate the training process.
+Lquantization =MX
+i=2∥|fhe(ˆTi)| −1∥1+∥|fhe(ˆTi−1)| −1∥1(6)
+where ˆT=fe(T),| · |is the absolute value operation and 1
+is a vector of all ones.
+In summary, LSAX guides our network to learn the
+leSAX representation utilizing the full space,thereby address-
+ing the skewness and sparsity issues of the iSAX representa-
+tion (as shown in Figure2(b)).
+IV. LESAX INDEX
+After obtaining the leSAX representation, we propose the
+leSAX tree, followed by the leSAX index for the similarity
+search on the leSAX representations.
+A. leSAX tree
+Recent approaches for search [32], [39] propose special or-
+ders ( e.g., Z-order [40]) to establish new rank spaces. Inspired
+by these works and the binary format of the leSAX representa-
+tion, we define the order of leSAX representations as follows.
+Definition 1: The order of leSAX representations (leSAX
+order). Given two raw time series Ti, Tj∈RN, their
+leSAX representations leSAX i, leSAX j∈ {0,1}S·Bare
+defined with the same number of subsequences SandBbits
+in each subsequence:
+leSAX i={b1
+i(1)···b1
+i(B),···, bS
+i(1)···bS
+i(B)},
+leSAX j={b1
+j(1)···b1
+j(B),···, bS
+j(1)···bS
+j(B)}.
+We define a function F(·)that maps the leSAX represen-
+tations to binary numbers:
+F(leSAX i) =b1
+i(1)b2
+i(1)···bS
+i(1)···b1
+i(B)···bS
+i(B),
+F(leSAX j) =b1
+j(1)b2
+j(1)···bS
+j(1)···b1
+j(B)···bS
+j(B).
+The order of the leSAX representations is determined by
+the numerical order of their corresponding binary numbers
+obtained through F. □
+With the leSAX order defined, we can readily build
+leSAX tree to index leSAX representations. The leSAX tree
+allows for a near-uniform redistribution of time series, enhanc-
+ing the efficiency and accuracy of the learned index.
+Definition 2: leSAX tree . A leSAX tree, denoted as LT REE,
+is a triple (r, V, E ), where r∈Vis the root of the
+tree, Vis the set of nodes, and E⊆ {(u, v)|u, v∈
+Vanduis connected to v}is the set of edges connecting
+pairs of nodes in V. Given the total number of time series
+M, the number of subsequences S, the number of bits in each
+subsequence B, and the leaf fill factor X, where X∈[S, S·B],
+a leSAX tree satisfies the following conditions:
+•The leaf nodes are ordered in ascending leSAX order.
+•The number of leaf nodes vi∈Vis at most 2S·B.
+•The depth of the tree is at most 1 +S(B−1).
+•The total number of time series in all leaf nodes is M=Pvi.size.
+Root
+{0*, 0*, 0*} {0*, 0*, 1*} {1*, 1*, 0*} {1*, 1*,1*}
+{00, 0*, 0*} {01, 0*, 0*} {00, 0*, 1*} {01, 0*, 1*}
+{00, 00, 0*} {00, 01, 0*} {01, 00, 0*} {01, 01, 0*} {01, 00, 1*} {01, 01, 1*}
+000101 110101binary numberleSAX
+representation......
+{00, 00, 00} {01, 00, 00} {01, 00, 01}......
+......{01, 00, 10} {01, 00, 1 1}...{11, 1*, 0*}
+{11, 10, 0*}
+{11, 10, 01} {11, 10, 00}...
+......
+correspondinginternalnodesleaf
+nodes
+...... ......raw
+time series...... ......
+......two red
+time seriesone purple
+time seriesFig. 8. The black dotted rectangle shows the complete leSAX tree with
+2S·B= 26leaf nodes whereas the blue dotted one illustrates the leSAX tree
+with 2X= 24leaf nodes ( S= 3 andB= 2). Three raw time series of
+similarity are illustrated, two in red and one in purple.
+Algorithm 1: GENLTREE: leSAX tree generation
+Input: Time series dataset D=TM×N; SAXnet;
+subsequence number S; bit number B; leaf fill factor
+X, X∈[S, S·B]
+Output: The optimal leSAX tree LT REE*
+1LTREE= INITLTREE(D, SAXnet, S, B, X) ; //initialization
+2LTREE* = R EDIST LTREE(LT REE) ; //redistribution
+3return LTREE*
+•The mean size of leaf nodes is µ=M
+2X, and the standard
+deviation is σ=qP(vi.size−µ)2
+2X . □
+Definition 3: Complete leSAX tree . Given a leSAX tree
+with leaf fill factor X=S·B, the leSAX tree LT REE that
+has2S·Bleaf nodes is called the complete leSAX tree. □
+An example of the leSAX tree with S= 3 andB= 2 is
+illustrated in Figure 8. The leaf fill factor Xwill be determined
+by the cost model in Section IV-E. The complete leSAX tree
+is illustrated in the black dotted rectangle of Figure 8.
+The generation of LT REE is presented in Algorithm 1.
+We first initialize LT REE by I NITLTREE algorithm with 2X
+leaf nodes (Line 1). Then, we redistribute the leaf nodes of
+LTREE (Line 2) to achieve a near-uniform distribution among
+the leaf nodes, as shown in Figure 9.
+Algorithm 2 provides the details of initializing the
+leSAX tree LT REE. We first initialize the leSAX tree with
+parameters S,B, and X(Line 1), and raw time series set Φi
+for each leaf node viin LT REE, where i∈[0,2X−1](Line 2).
+For each time series instance TmfromD=TM×N(Line 3),
+we apply SAXnet to obtain its leSAX representation (Line 4),
+and then locate the leaf node vito which the representation
+belongs (Line 5). We add the original time series Tminto
+the corresponding Φi(Line 6). Finally, we add all Φiinto
+LTREE by bulk loading (Lines 8-9).
+Complexity analysis. The time complexity of Algorithm 2 is
+given by O(2S·B)+O(M·f(S·B))+O(M), where O(M·f(S·
+B))denotes SAXnet computation for Mtime series. Since
+M≫2X, the overall complexity is primarily determined by
+O(M·f(S·B)).
+2000
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 7 ---
+Algorithm 2: INITLTREE: leSAX tree initialization
+Input: Time series dataset D=TM×N; SAXnet;
+subsequence number S; bit number B; leaf fill factor
+X, X∈[S, S·B]
+Output: leSAX tree LT REE
+1Initialize LT REE withS,BandX;
+2Initialize time series set Φi=∅for LT REE.vi,i∈[0,2X−1];
+3form= 0;m < M ;m+ + do
+4 leSAX m= SAXnet( Tm, S, B ) ;
+//leSAX representation for Tm
+5 locate the viof leSAX mfrom LT REE;
+6 Φi.add(Tm) ;
+7{Bulk loading of the leSAX tree generation }
+8fori= 0;i <2X;i+ + do
+9 LTREE.vi.add(Φi) ;
+10return LTREE
+B. leSAX tree redistribution
+After initializing the leSAX tree, the distribution of all
+leSAX representations ( i.e., probability density function, PDF)
+can be non-uniform,7which can lead to inefficient retrieval.
+In this subsection, we propose algorithms to redistribute the
+initial non-uniform PDF (top of Figure 9), into a near-uniform
+distribution (bottom of Figure 9). The corresponding CDF for
+the latter becomes roughly linear. Figure 9 and Example 2
+illustrate the intuition of the redistribution.
+Example 2: After converting the raw time series into
+leSAX representations with S= 3 andB= 2 using SAXnet,
+we obtain the number of time series in each representation,
+as illustrated at the top of Figure 9. We observe that the
+distribution of the leSAX representations is non-uniform,
+which increases the depth and training time of the learned
+index. The blue rectangles mark the representations ( e.g.,
+{00,00,0∗},{01,01,1∗}) with large sizes. We can split them
+into{00,00,00},{00,00,01}and{01,01,10},{01,01,11},
+respectively. The red rectangles indicate representations with
+small sizes ( e.g.,{11,10,0∗},{11,11,0∗}), which can be
+merged into {11,1∗,0∗}. The split and merge operations result
+in the PDF near-uniform at the bottom of Figure 9.
+From Figure 9 and Example 2, it is natural to split leaf
+nodes with large sizes and merge those with small sizes to
+achieve a near-uniform distribution. In a nutshell, the problem
+is formulated as a leSAX tree redistribution (LTR) using the
+split and merge operation. As a proof of concept, we apply the
+widely adopted 3 σ-rule [31] to set the conditions for splitting
+and merging.
+Definition 4: Split condition, CANSPLIT(vp).Given a
+leSAX tree LT REE, the conditions for split operation on the
+leaf node vpsuch that:
+•The level of vpsatisfies L(vp)<1 +S(B−1); and
+•The size for vpsatisfies vp.size>LTREE.µ+3LTREE.σ.
+Definition 5: Merge condition, CANMERGE (vi).Given a
+leSAX tree LT REE, the conditions for merge operation on the
+leaf node visuch that:
+7This phenomenon exists in both traditional iSAX representations and our
+leSAX representations (shown in Figure 2(b) and Figure 2(c)).
+Root{0*, 0*, 0*}{0*, 0*, 1*}{1*, 1*, 0*}{00, 0*, 0*}{01, 0*, 0*}{01, 0*, 1*}{00, 00, 0*}{00, 01, 0*}{01, 00, 0*}{01, 01, 0*}{01, 00, 1*}{01, 01, 1*}......{11, 1*, 0*}{11, 10, 0*}{11, 11, 0*}
+Root{0*, 0*, 0*}{0*, 0*, 1*}{1*, 1*, 0*}{00, 0*, 0*}{01, 0*, 0*}{01, 0*, 1*}{00, 00, 0*}{00, 01, 0*}{01, 00, 0*}{01, 01, 0*}{01, 00, 1*}{01, 01, 1*}......{11, 1*, 0*}{00, 00, 00}{00, 00, 01}{01, 01, 10}{01, 01, 11}Legend:the merge area: the light red rectanglethe split area: the light blue rectanglelarge leaf nodes to splitredistribute: split & mergefrom non-uniform distribution to near-uniform distribution
+the number of time series for each leSAX representationsmall leaf nodes to mergeno. ofindexeddata
+no. ofindexeddatameantoo full(inefficient search)too empty(inefficientspaceused)Fig. 9. The redistribution of the leSAX representation tree, from non-uniform
+distribution to near-uniform one. Large nodes are split, and small nodes are
+merged to balance representation density, improving indexing efficiency and
+query performance.
+Algorithm 3: REDIST LTREE: leSAX tree redistribu-
+tion
+Input: LTREE
+Output: The optimal leSAX tree LT REE*
+1Initialize Q=S2X
+i=1vi;//merge and split candidate queue
+2LTREE* = LT REE; //initialize the optimal leSAX tree
+3whileQ ̸=∅do
+4 v=Q.dequeue() ;
+5 ifCANSPLIT(v)then
+6 LTREE*,Q= S PLIT LEAF(LT REE*,v,Q) ;
+7 else if CANMERGE (v)then
+8 LTREE*,Q= M ERGE LEAF(LT REE*,v,Q) ;
+9 else
+10 continue ;
+11return LTREE*
+•vj, the sibling of vi; and
+•The size for viandvjto merge:
+vi.size < LTREE.µ−3LTREE.σ
+vj.size < LTREE.µ+ 3LTREE.σ
+vi.size +vj.size < LTREE.µ+ 3LTREE.σ
+Definition 6: Optimal leSAX tree. (LT REE*) Given a
+leSAX tree, the optimal leSAX tree LTREE* is one with a
+near-uniform distribution of leaf node sizes such that:
+•For each leaf node vin the leSAX tree, both
+CANSPLIT(v) and CANMERGE (v) are false. □
+2001
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 8 ---
+Algorithm 4: SPLIT LEAF: split leSAX tree leaf nodes
+Input: LTREE; the parent node vp;Q
+Output: The split LT REE,Q
+1Initialize Φl,Φrfor the children nodes vl,vr;
+2fori= 0;i <|Φp|;i+ + do
+3 ifΦp[i]∧leSAX lthen
+4 Φl.add(Φp[i]) ;
+
+split raw time series,
+add into ΦlandΦr5 else
+6 Φr.add(Φp[i]) ;
+7LTREE.vl.add(Φl) ;
+8LTREE.vr.add(Φr) ;
+
+addΦlandΦrintovlandvr,
+delete Φpfrom vp9LTREE.vp.delete( Φp) ;
+10Q.enqueue( vl) ; //addvlinto the Q
+11Q.enqueue( vr) ; //addvrinto the Q
+12return LTREE,Q
+Algorithm 5: MERGE LEAF: merge leSAX tree leaf
+nodes
+Input: LTREE, the leaf node vi,Q
+Output: The merged LT REE,Q
+1Initialize Φpfor the parent node vpofvi;
+2vj= LT REE.vi.sibling() ; //obtain the sibling node of vi
+3Φp=Φi∪Φj; //merge raw time series
+4LTREE.vp.add(Φp) ;
+5LTREE.vi.delete( Φi) ;
+
+addΦpintovp,
+delete ΦiandΦjfrom viandvj6LTREE.vj.delete( Φj) ;
+7Q.enqueue( vp) ; //addvpinto the Q
+8return LTREE,Q
+We provide further details of the leSAX tree redistribution
+in Algorithm 3. A FIFO queue Qwith all the 2Xleaf nodes
+is initialized to merge and split (Line 1). We then initialize
+the optimal leSAX tree (Line 2). While Q ̸=∅(Line 3), we
+dequeue the first leaf node vfromQ(Line 4). If the leaf
+node vsatisfies the split condition (Line 5), meaning its size
+is greater than µ+ 3σ, and it is not at maximum depth, we
+invoke Algorithm 4 to split the node (Line 6). Else if the leaf
+node vsatisfies the merge condition (Line 7), we merge v
+with its sibling using Algorithm 5 (Line 8). Otherwise, we
+proceed to the next leaf node in Q(Line 10), repeating the
+same process to achieve a near-uniform distribution.
+Algorithm 4 process of splitting a leaf node. We initialize Φl
+andΦras empty sets for the two child nodes vlandvr(Line
+1). For each raw time series in Φp(Line 2), we determine
+whether it belongs to the left child (Lines 3-4) or the right
+child (Lines 5-6). We insert both Φl(Line 7) and Φr(Line 8)
+into, and delete Φpfrom LT REE (Line 9). We enqueue the
+child nodes vlandvrinto the queue Q(Lines 10-11).
+Algorithm 5 process of merging leaf nodes. We initialize Φp
+for the parent node vpofvi(Line 1) and obtain the sibling
+node vjofvi(Line 2). The raw time series from ΦiandΦjare
+then merged into Φp(Line 3). We add Φpinto LT REE (Line
+4) and then delete ΦiandΦj(Lines 5-6). We enqueue the
+parent node vpinto the candidate queue Q(Line 7).
+Complexity analysis. The complexity of Algorithm 3 is O(Y·
+|Φp|+Z·|C|), where YandZare the numbers of leaf nodes
+to be split and merged, respectively, Y+Z≤2X≤2S·B,
+leSAX
+representation
+PDFCDF Estimated CDF data points
+leSAX
+representationPosition Position
+PDFredistributeFig. 10. The comparison of the CDFs between the original distribution and
+the near-uniform distribution after redistribution.
+O(|Φp|)the number of raw time series in leaf node vp, and
+O(|C|)a constant time complexity for merging leaf nodes.
+C. Learned index for the leSAX tree
+After leSAX tree redistribution (shown in the bottom of
+Figure 10), we can finally propose the learned index techniques
+for the leSAX tree to further optimize the query efficiency.
+When the query is the point query of our leSAX represen-
+tation, we can exploit the leSAX order among the leaf nodes
+of leSAX tree to construct the learned index model. The order
+can enhance the accuracy and reduce the training difficulty
+of the model. We further model the cumulative distribution
+function (CDF) of the distribution to predict the position of
+leSAX representation as:
+pos=F(key)×Num L
+where pos is the predicted position, F(·)is the estimated
+CDF to calculate the likelihood P(x≤key),key is the
+leSAX representation of the query, and Num Lis the total
+number of leaf nodes.
+From Figure 10, we can observe that the CDF is roughly
+linear after redistribution. A single and simple learned index
+model is thus possible to fit the curve [10], which results in
+fewer predictions and hence less index traversal time. More
+specifically, our learned index model fl(x)is trained with loss:
+Lindex =X
+(x,y)∥fl(x)−y∥2
+2 (7)
+where xis the leSAX representation (the search key) and yis
+its position in the leSAX tree.
+We then propose the querying method of leSAX index as
+follows. If the learned index accurately predicts the position
+of the leSAX representation of a query, shown in 1⃝of
+Figure 4, the correct position is determined and the tree index
+is bypassed to enhance the query efficiency. Otherwise, the
+learned index erroneously computes the position, shown in
+2⃝, and the leSAX tree is utilized to compute the correct
+position, shown in 3⃝. After determining the position of the
+leSAX representation, the raw time series of query results
+are retrieved, as indicated in 4⃝. In practice, we conducted
+experiments on one real dataset, Seismic [28], [42], with
+100 1NN queries five times. Four index structure scenarios
+are compared: learned index only, leSAX tree only, spillover
+2002
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 9 ---
+structure (with both a learned index and a leSAX tree), and
+the SOTA iSAX index [28]. The performance of the learned
+index only is 95.6% accurate and takes 43.1ms. The spillover
+structure can resolve the 4.4% error rate from using only the
+learned index to maintain the query with 48ms on average,
+which is a 36.8% improvement compared to using only the
+leSAX tree (76ms for 100 1NN queries). The leSAX index is
+about 10x faster than the iSAX index [28].
+D. Query processing
+For self-containedness, we present the processing of KNN
+queries using the leSAX index and outline how our index
+handles other query types, e.g., range and point queries.
+KNN query. KNN Query. Algorithm 6 outlines the exact KNN
+query process. We first initialize a priority queue Qin Line 2
+to store candidate neighbors in order of distance. The query
+qis encoded by SAXnet to generate its leSAX representation
+leSAX i, where i∈[0,2S·B−1]. We use the leSAX index
+to retrieve initial candidates (Lines 4-7): if the learned index
+matches the query representation, we retrieve directly (Line
+5); otherwise, we fallback to LT REE (Line 7). If Q’s size is
+less than Kor exact neighbors are not yet found, we expand
+the search by exploring neighboring representations leSAX i+1
+and leSAX i−1(Lines 8-15). The search terminates when the
+maximum distance in Qis smaller than the minimum distance
+of any remaining nodes, ensuring exact retrieval. In the final
+step (Lines 16-22), we calculate exact distances between qand
+each candidate in Q, using raw time series data, and select the
+top-Knearest neighbors based on these distances.
+Complexity Analysis. Complexity Analysis. The worst-case
+complexity of Algorithm 6 is O 
+log 2S·B+M
+2S·B
+. The term
+O(log 2S·B)represents the time to retrieve the representation
+from the leSAX index and search neighboring nodes, where
+2S·Bis the leSAX representation space. The term O M
+2S·B
+accounts for raw time series retrieval. However, raw time series
+retrieval time of iSAX-based index is not yet analyzed in the
+previous works or smaller than the capacity of the leaf nodes.
+Extensions to Range query and point query. Given a distance r,
+a time series dataset D, and a query Q, a range query retrieves
+all results AinDwithin the distance rofQ, namely, A=
+{S⊆D, d(Q, S)≤r}, where d(·)is the distance function.
+Point query is a special query of range query when r= 0.
+To process a range query, we first generate the leSAX rep-
+resentation of the quey Qby our SAXnet. The leSAX index
+is utilized to search the leSAX representation as illustrated
+in Figure 4, and then we retrieve the corresponding raw time
+series by scanning the data indexed by the leaf nodes.
+E. Cost model
+We finally present a cost model for leSAX index to analyze
+the optimal leaf number factor X∈[S, S·B]. The optimal
+Xis then used in Line 1 of Algorithm 2. The efficiency of
+leSAX index is mainly contributed by three components: (i)
+the time of learned index part Tlearned , which is a constant
+for each query; (ii) the time of leSAX tree part Ttree, which
+depends on the leaf number factor X, it is ignored when theAlgorithm 6: Exact KNN Query on leSAX Index
+Input: The query q, a positive integer K, LT REE, SAXnet,
+subsequence number S, bit number B
+Output: P: exact top- Knearest neighbors to q
+1{Representation Retrieval }
+2Initialize Qas a priority queue with maximum size K;
+//Candidate queue
+3leSAX i= SAXnet( q, S, B ) ; //Compute the
+leSAX representation of q, where i∈[0,2S·B−1]
+4ifLEARNED INDEX (leSAX i) is available then
+5Q=LEARNED INDEX .predict(leSAX i) ; //Retrieve
+candidates from learned index
+6else
+7Q= LT REE.search(leSAX i) ; //Retrieve candidates
+from tree index
+8Initialize exact asfalse ;
+9whileQ.size< K or¬exact do
+10 ifi <2S·B−1then
+11 Q.add(LT REE.search(leSAX i+1)) ;
+12 ifi >0then
+13 Q.add(LT REE.search(leSAX i−1)) ;
+14 ifQ.maxDist <getMinDist(child node) then
+15 exact =true ;//Confirm exact nearest neighbors
+16{Raw Time Series Retrieval }
+17Initialize Pas an empty list to store exact distances ;
+18foreach candidate in Qdo
+19 d=dist(candidate , q);//Calculate exact distance to q
+20 P.add(d) ;
+21SortPby distance ;
+22P=P[0 :K]; //Retrieve the exact top- K
+23return P
+learned index predicts the correct position otherwise counting
+for the total time; and (iii) the time of retrieving raw time series
+Tretrieve , depended on the leaf number factor Xand the numbe
+of time series instances M. All the components are depended
+on the leaf number factor Xof the leSAX tree. Thus, the total
+time cost of a batch of queries qican be estimated as follows.
+TleSAX =X
+qi[Tlearned(qi) +δqiTtree(qi) +Tretrieve (qi)]
+=a+bX+cM
+2X,(8)
+where δqi= 0 if learned index predicts the correct position
+otherwise δqi= 1;a, b, c are the constants for a dataset; and
+X∈[S, S·B]is the leaf number factor.
+Empirical results confirm that our cost model selects an
+optimal X(e.g.,X≈16), matching the best heuristic choices.
+V. E XPERIMENTAL EVALUATION
+In this section, we report the experiments of our leSAX in-
+dex8on exact similarity search, comparing it with SOTAs,
+e.g., DEA, MESSI, and DSTree on the widely-used real and
+synthetic datasets. The experimental settings are presented in
+Section V-A. We report the efficiency of our leSAX index
+in Section V-B. Finally, we present the effectiveness of our
+SAXnet in Section V-C.
+8The source code is publicly available at https://bitbucket.org/busnow/lesax.
+2003
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 10 ---
+A. Experimental Setup
+Software and hardware. Our SAXnet is implemented on
+top of P YTORCH . The SAXnet was trained using a machine
+with Xeon Gold 6226 CPU @ 2.70GHz, NVIDIA Tesla
+A100, 80GB memory, running on Oracle Linux 8.6 (64-
+bit). Indexing and querying experiments were conducted on
+a separate machine equipped with an AMD EPYC 7742 CPU
+(2.25GHz), 1TB RAM, 256MB L3 cache, 1152GB SWAP, and
+a 1.8TB HDD. The system was compiled with GCC 12.2 and
+ran Oracle Linux 8.8 (64-bit).
+Benchmarked methods and datasets We compare our
+leSAX index based on leSAX representation with several
+SOTA methods (i) iSAX representation (based on PAA [8]) +
+MESSI [28], (ii) iSAX representation (based on DEA [42]) +
+MESSI, (iii) DSTree [43], and (iv) FAISS-CPU and (v) FAISS-
+GPU [7]. Four methods are denoted as leSAX, iSAX-PAA,
+iSAX-DEA, DSTree, FAISS-CPU, and FAISS-GPU for short.
+In order to evaluate the performance, we employ both rep-
+resentative synthetic datasets and real datasets for fine-grained
+analysis, which are extensively used in the previous works [1],
+[37], [42], [48]. Table I shows some details of the datasets
+tested in the experiments including instance number, length,
+size, and description. The synthetic time series are generated
+by a random walk generator of length 256 with instance
+number from 50 millions to 500 millions, in particular, their
+sizes range from 50GB to 500GB. The default size for the
+synthetic dataset is about 100GB. The only difference when
+compared with previous works [4], [5] is that we include
+not only the synthetic time series with z-normalization, but
+also those without z-normalization,9namely Syn-wz and Syn-
+woz, respectively. We also employ two real datasets with z-
+normalization: (i) Seismic with 100 million time series of
+length 256 representing seismic waves all over the world [28],
+[42]; and (ii) Astronomy with 270 million time series of length
+256 celestial objects [4], [38].
+Queries were run in a sequential mode, simulating a series
+of queries from users [28]. We utilized the queries as those
+described in [28] for the real datasets. As for the synthetic
+datasets, the queries are generated by the random walk for the
+different experiments. All experiments were conducted five
+times, with mean values reported. Standard deviations were
+omitted due to their minimal variation.
+Default parameters. We outline the parameters for our
+SAXnet training. Our convolutional network configuration
+includes a batch size of 1024 ,256channels, and a kernel size
+of3. The learning rate is dynamically adjusted from 10−5to
+10−2, and the number of epochs for network training is 100.
+The loss balancing parameters are set as α= 1,β= 0.01,
+andγ= 0.5.
+As for the index construction and query answering, the
+subsequence number Sand the bit number in each subse-
+quence Bfor leSAX representation are both set to 4, consistent
+9In previous survey works [4], [5], all real datasets are z-normalized, so
+we use only synthetic datasets for non-z-normalized cases.TABLE I
+SOME DETAILS OF THE DATASETS :INSTANCE NUMBER ,LENGTH ,SIZE ,
+AND DESCRIPTION
+Dataset Instance number Length Size(GB) Description
+Seismic 100M 256 100 seismic records
+Astronomy 270M 256 265 astronomical data
+Syn-wz 50M-500M96
+128
+25650-500random walks
+with z-normalization
+Syn-woz 50M-500M96
+128
+25650-500random walks
+without z-normalization
+Seismic Astronomy Random-wz Random-woz101
+100Query Time (sec)iSAX-PAA
+iSAX-DEA
+DSTreeFAISS-CPU
+FAISS-GPU
+leSAX
+Fig. 11. Efficiency of iSAX-PAA, iSAX-DEA, DSTree, FAISS-CPU, FAISS-
+GPU, and leSAX.
+with the iSAX representation. Thus, the total length of the
+leSAX representation is S×B= 16 . The parameters for
+MESSI [28] and DEA [42] are taken directly from their
+original papers.
+B. Experiments on leSAX index
+In this subsection, we evaluate the efficiency of our
+leSAX index on both real and synthetic datasets. Although
+leSAX requires more time for index construction, its offline
+training allows us to focus on query efficiency, making it well-
+suited for large-scale TSSS.
+Efficiency on benchmarked datasets. We investigate the
+performance of leSAX method on two real datasets, namely,
+Seismic and Astronomy, and two synthetic datasets (100GB)
+with and without z-normalization. We report the query time
+for 100 1NN queries with all the following experiments, if not
+explicitly stated. Figure 11 illustrates the query time of the six
+compared methods.
+leSAX achieves 3.6x–12.3x speedup on Seismic and
+4.8x–17.2x on Astronomy over iSAX-PAA, iSAX-DEA, and
+DSTree. iSAX-PAA fails on non-z-normalized data, confirm-
+ing its limitation. leSAX outperforms FAISS-CPU due to
+its learned index structure, while FAISS-GPU, leveraging
+hardware acceleration, achieves lower query latency. Despite
+running on commodity hardware, leSAX remains competitive
+with FAISS-GPU.
+Scalability by varying dataset sizes. We evaluate the scalabil-
+ity of leSAX on synthetic datasets by varying the dataset size,
+observing a linear growth trend. Figure 12(a) and Figure 12(b)
+2004
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 11 ---
+iSAX-P AA iSAX-DEA DST ree leSAX
+ 0 0.1 0.2 0.3
+50GB 100GB 200GB 300GB 400GB 500GBQuery time (sec)(a) Syn-wz
+ 0 0.2 0.4 0.6
+50GB 100GB 200GB 300GB 400GB 500GBQuery time (sec) (b) Syn-woz
+Fig. 12. Scalability of iSAX-PAA, iSAX-DEA, and leSAX by varying dataset
+sizes on synthetic datasets.
+iSAX-PAA
+iSAX-DEA
+DSTree
+leSAX iSAX-PAA iSAX-DEA DSTree
+ 0 0.1 0.2 0.3 0.4
+16 32 64 128 256 512 1024Query time (sec)
+Time series length
+(a) Syn-wz
+ 0 0.1 0.2 0.3 0.4
+16 32 64 128 256 512 1024Query time (sec)
+Time series length (b) Syn-woz
+Fig. 13. Scalability of iSAX-PAA, iSAX-DEA, and leSAX by varying time
+series lengths.
+show the query times of iSAX-PAA, iSAX-DEA, DSTree,
+and our leSAX on all the synthetic datasets (from 50GB to
+500GB). One difference between our experiments and previous
+works [4], [5] is that we consider both the synthetic datasets
+with and without z-normalization. As for synthetic datasets,
+both figures show that our leSAX outperforms the three
+compared methods. Additionally, it’s noteworthy that iSAX-
+PAA does not provide results for Syn-woz datasets.
+Scalability by varying series lengths. In this experiment, we
+assess the scalability of our leSAX representation by varying
+the lengths of raw time series. Figure 13 demonstrates that
+our leSAX consistently outperforms the competitors through
+the different time series lengths from 16 to 1024. In particular,
+when the time series length is larger than 512, the performance
+of our leSAX increases (3.0x-5.8x at series length 1024
+compared to iSAX-PAA, iSAX-DEA and DSTree). We also
+observe a linear growth pattern in our leSAX and note that no
+results of iSAX-PAA on Syn-woz.
+Efficiency by varying K of KNN. In this experiment, we
+compare four methods with different values of K of KNN
+on both real and synthetic datasets. From Figure 14, we can
+observe that the overall query time increases when K increases
+in all the datasets. When K increases from 1 to 2, the query
+time increases sharply. Nevertheless, the query time stabilizes
+or exhibits a significantly slow increase when K > 2. The
+efficiency of iSAX-PAA on two real datasets is significantly
+lower than that of leSAX, DSTree, and iSAX-DEA. Our
+leSAX is at least 12.1x and 6.8x faster than iSAX-PAA on
+Seismic and Astronomy, respectively. Moreover, leSAX saves
+at least 60% and 70% of query time for the KNN queries on
+both real datasets when compared to DSTree.
+iSAX-PAA
+iSAX-DEA
+DSTree
+leSAX iSAX-PAA iSAX-DEA DSTree
+ 0 5 10 15 20
+1 2 4 8 16 32 64Query time (sec)
+K(a) Seismic
+ 0 10 20 30 40
+1 2 4 8 16 32 64Query time (sec)
+K (b) Astronomy
+ 0 0.3 0.6 0.9
+1 2 4 8 16 32 64Query time (sec)
+K
+(c) Syn-wz
+ 0 1 2 3
+1 2 4 8 16 32 64Query time (sec)
+K (d) Syn-woz
+Fig. 14. Efficiency of iSAX-PAA, iSAX-DEA, and leSAX by varying K
+from 1 to 64.
+We further investigate the efficiency on Syn-wz and Syn-
+woz, whose sizes are both 100GB. Our leSAX outperforms
+the two compared methods as illustrated in Figure 14(c)
+and Figure 14(d). Specifically, as for Syn-wz, the query
+time of leSAX is 4.3x and 2.5x faster on average than that
+of iSAX-PAA and iSAX-DEA, respectively. Meanwhile, our
+leSAX saves at least 70% of the query time compared to
+DSTree on the Syn-wz and Syn-woz dataset varying different
+values of K. Similar to previous experiments, iSAX-PAA
+cannot finish the synthetic datasets without z-normalization.
+Effectiveness on the learned index. We investigate the effec-
+tiveness of the learned index in this experiment. Specifically,
+we compare the efficiency offered by the leSAX tree, learned
+index, and our spillover structure on both real and synthetic
+datasets in Figure 15. We can observe that the learned index
+method outperforms the other two methods on the query time.
+When compared to the leSAX tree, Our spillover structure
+returns query results at the expense of a small decrease in
+efficiency. Compared with the results of two real datasets from
+Figure 11, the spillover structure is about 12x faster than the
+iSAX-PAA index. The accuracies of 100 1NN query results
+with the learned index on four datasets are 98.4%, 92.1%,
+98.9%, and 97.9%, respectively. Both the leSAX tree and the
+spillover structure consistently maintain 100% accuracy.
+C. Experiments on SAXnet
+We conduct experiments on our SAXnet for leSAX repre-
+sentations to further investigate its effectiveness.
+Effectiveness of SAXnet. We illustrate a comparison of iSAX-
+DEA, our two-stage SAXnet and its two ablation models:
+only the first stage of SAXnet, and only the second stage of
+SAXnet, denoted as 1st-stage and 2nd-stage, respectively. Fig-
+ure 16 provides an overview of the overall efficiency of these
+methods, highlighting that the leSAX representation generated
+by full SAXnet exhibits the most efficient performance across
+2005
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 12 ---
+leSAX-tree
+learned index
+leSAX
+learned index leSAX-tree leSAX
+(a) Seismic
+ (b) Astronomy
+ (c) Syn-wz
+ (d) Syn-woz
+Fig. 15. Effectiveness of leSAX-tree, learned index, and leSAX. The
+accuracies of 100 1NN queries are marked on the top of corresponding
+methods.
+iSAX-DEA 1st-stage 2nd-stage leSAX
+ 0 0.5 1 1.5
+Seismic AstronomyQuery time (sec)
+(a) Two real datasets
+ 0 0.1 0.2 0.3
+50GB 100GB 200GB 300GB 400GB 500GB (b) Syn-wz
+ 0 0.1 0.2 0.3 0.4 0.5 0.6
+50GB 100GB 200GB 300GB 400GB 500GB (c) Syn-woz
+Fig. 16. Ablation study on the efficiency of iSAX-DEA and our leSAX rep-
+resentation.
+all the datasets. In Figure 16(a), it is evident that the query
+time for the leSAX representation of the two-stage network
+SAXnet delivers the best performance on the two real datasets.
+Specifically, our leSAX representation performs about 3.5x
+and 5.9x faster compared with iSAX-DEA on Seismic and
+Astronomy, respectively. Regarding the Syn-wz and Syn-woz
+datasets, our leSAX representation learned by SAXnet also
+exhibits a superiority of query with the increase of dataset
+size. Our SAXnet reduces about 50% query time compared
+with the first stage and the second stage, respectively.
+Comparison with three representations. We then compare
+the effectiveness among three representations, namely, iSAX
+representation generated by PAA and SAX, iSAX representa-
+tion generated by DEA and SAX, and our leSAX representa-
+tion learned by SAXnet. The three representations are referred
+to as iSAX-PAA, iSAX-DEA, and leSAX for brevity. All three
+representations are then as the input for building our leSAX in-
+dex. The overall efficiency of these representations are pre-
+sented in Figure 17. Our leSAX representation consistently
+outperforms other two iSAX-based representation in terms of
+efficiency across all datasets. Figure 17(a) clearly illustrates
+that the query time for the leSAX representation excels,
+achieving top performance on both real datasets. Specifically,
+our leSAX representation demonstrates a speed improvement
+of approximately 6.7x (9.3x) and 1.7x (3.1x) when compared
+to iSAX-PAA and iSAX-DEA, respectively, on the Seismic
+(Astronomy) datasets. In the case of Syn-wz (Figure 17(b))
+and Syn-woz (Figure 17(c)), our leSAX representation trained
+by SAXnet, continues to demonstrate its query superiority as
+the dataset size increases.
+Ablation study on SAXnet. We conducted a comprehensive
+comparison involving SAXnet and its three ablation models:
+iSAX-PAA
+iSAX-DEA
+leSAX
+leSAX iSAX-PAA iSAX-DEA
+ 0 1 2
+Seismic AstronomyQuery time (sec)(a) Two real datasets
+ 0 0.05 0.1 0.15 0.2
+50GB 100GB 200GB 300GB 400GB 500GB (b) Syn-wz
+ 0 0.2 0.4 0.6
+50GB 100GB 200GB 300GB 400GB 500GB (c) Syn-woz
+Fig. 17. Effectiveness among three representations, namely, iSAX-PAA,
+iSAX-DEA, and leSAX, all with our leSAX index
+1st-wo-rec
+2nd-wo-ent
+2nd-wo-rec
+leSAX
+1st-wo-rec 2nd-wo-ent 2nd-wo-rec leSAX
+ 0 0.2 0.4
+Seismic AstronomyQuery time (sec)
+(a) Two real datasets
+ 0 0.1 0.2 0.3
+50GB 100GB 200GB 300GB 400GB 500GB (b) Syn-wz
+ 0 0.2 0.4
+50GB 100GB 200GB 300GB 400GB 500GB (c) Syn-woz
+Fig. 18. Ablation study on the loss functions of our SAXnet.
+the first stage of SAXnet without reconstruction loss, the
+second stage of SAXnet without entropy loss, and the second
+stage of SAXnet without reconstruction loss, which we de-
+note as 1st-wo-rec, 2nd-wo-ent, and 2nd-wo-rec, respectively.
+Figure 18 depicts the effectiveness of these models, clearly
+demonstrating the superiority of our SAXnet. Additionally, we
+note that the reconstruction loss in the first stage has the most
+significant impact on query time, underscoring the importance
+of the decoder network’s performance.
+VI. C ONCLUSION
+In this paper, we propose a learned SAX representation
+index for time series similarity search, addressing the in-
+herent limitations of the traditional SAX-based methods. We
+develop a two-stage neural network, called SAXnet, to learn
+an enhanced SAX representation (leSAX representation). Our
+representation simultaneously preserves the shape of raw time
+series, captures global information, utilizes the full representa-
+tion space, and maintains time series similarity through novel
+loss functions. We then propose a leSAX index, a spillover
+structure consisting of a leSAX tree and its learned index. Our
+leSAX tree redistributes leaf nodes to achieve a near-uniform
+distribution through leSAX order. We further recursively apply
+the leSAX index on the large leaf nodes. We conduct extensive
+experiments on both real and synthetic datasets, demonstrating
+that our leSAX representation and index outperform state-of-
+the-art methods, even on non-z-normalized datasets. With the
+rapid growth of time series data, we plan to implement a disk-
+based hybrid learned index to further enhance the efficiency
+of time series similarity search.
+Acknowledgments. We thank the anonymous reviewers for
+their helpful feedback. The authors also thank the data
+provider(s) for the dataset used in this study. This work has
+been supported by the Hong Kong Research Grant Coun-
+cil (RGC), RIF R2002-20F , and GRFs HKBU12200022,
+12202024.
+2006
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 13 ---
+REFERENCES
+[1] A. Camerra, T. Palpanas, J. Shieh, and E. Keogh. isax 2.0: Indexing and
+mining one billion time series. In 2010 IEEE International Conference
+on Data Mining , pages 58–67. IEEE, 2010.
+[2] J. Ding, U. F. Minhas, J. Yu, C. Wang, J. Do, Y . Li, H. Zhang,
+B. Chandramouli, J. Gehrke, D. Kossmann, et al. Alex: an updatable
+adaptive learned index. In Proceedings of the 2020 ACM SIGMOD
+International Conference on Management of Data , pages 969–984, 2020.
+[3] J. Ding, V . Nathan, M. Alizadeh, and T. Kraska. Tsunami: A learned
+multi-dimensional index for correlated data and skewed workloads.
+Proceedings of the VLDB Endowment , 14(2):74–86, 2020.
+[4] K. Echihabi, K. Zoumpatianos, T. Palpanas, and H. Benbrahim. The
+lernaean hydra of data series similarity search: An experimental eval-
+uation of the state of the art. Proceedings of the VLDB Endowment ,
+12(2):112–127, 2018.
+[5] K. Echihabi, K. Zoumpatianos, T. Palpanas, and H. Benbrahim. Re-
+turn of the lernaean hydra: Experimental evaluation of data series
+approximate similarity search. Proceedings of the VLDB Endowment ,
+13(3):403–420, 2019.
+[6] P. Ferragina and G. Vinciguerra. The pgm-index: a fully-dynamic
+compressed learned index with provable worst-case bounds. Proceedings
+of the VLDB Endowment , 13(8):1162–1175, 2020.
+[7] J. Johnson, M. Douze, and H. J ´egou. Billion-scale similarity search with
+gpus. IEEE Transactions on Big Data , 7(3):535–547, 2019.
+[8] E. Keogh, K. Chakrabarti, M. Pazzani, and S. Mehrotra. Dimensionality
+reduction for fast similarity search in large time series databases.
+Knowledge and information systems , 3(3):263–286, 2001.
+[9] S. Knieling, J. Niediek, E. Kutter, J. Bostroem, C. Elger, and F. Mor-
+mann. An online adaptive screening procedure for selective neuronal
+responses. Journal of neuroscience methods , 291:36–42, 2017.
+[10] T. Kraska, A. Beutel, E. H. Chi, J. Dean, and N. Polyzotis. The case
+for learned index structures. In Proceedings of the 2018 international
+conference on management of data , pages 489–504, 2018.
+[11] H. Lai, Y . Pan, Y . Liu, and S. Yan. Simultaneous feature learning and
+hash coding with deep neural networks. In Proceedings of the IEEE
+conference on computer vision and pattern recognition , pages 3270–
+3278, 2015.
+[12] P. Laviron, X. Dai, B. Huquet, and T. Palpanas. Electricity demand ac-
+tivation extraction: From known to unknown signatures, using similarity
+search. In Proceedings of the Twelfth ACM International Conference on
+Future Energy Systems , pages 148–159, 2021.
+[13] E. L. Lehmann and G. Casella. Theory of point estimation . Springer
+Science & Business Media, 2006.
+[14] G. Li, B. Choi, J. Xu, S. S. Bhowmick, K.-P. Chun, and G. L.-H.
+Wong. Efficient shapelet discovery for time series classification. IEEE
+Transactions on Knowledge and Data Engineering , 34(3):1149–1163,
+2022.
+[15] G. Li, B. Choi, J. Xu, S. S. Bhowmick, D. N.-y. Mah, and G. L.
+Wong. Ips: Instance profile for shapelet discovery for time series
+classification. In 2022 IEEE 38th International Conference on Data
+Engineering (ICDE) , pages 1781–1793. IEEE, 2022.
+[16] P. Li, H. Lu, Q. Zheng, L. Yang, and G. Pan. Lisa: A learned index
+structure for spatial data. In Proceedings of the 2020 ACM SIGMOD
+international conference on management of data , pages 2119–2133,
+2020.
+[17] J. Lin, E. Keogh, S. Lonardi, and B. Chiu. A symbolic representation of
+time series, with implications for streaming algorithms. In Proceedings
+of the 8th ACM SIGMOD workshop on Research issues in data mining
+and knowledge discovery , pages 2–11, 2003.
+[18] J. Lin, E. Keogh, L. Wei, and S. Lonardi. Experiencing sax: a novel
+symbolic representation of time series. Data Mining and knowledge
+discovery , 15(2):107–144, 2007.
+[19] M. Linardi and T. Palpanas. Scalable, variable-length similarity search in
+data series: The ulisse approach. Proceedings of the VLDB Endowment ,
+11(13):2236–2248, 2018.
+[20] M. Linardi, Y . Zhu, T. Palpanas, and E. Keogh. Matrix profile x:
+Valmod-scalable discovery of variable-length motifs in data series. In
+Proceedings of the 2018 International Conference on Management of
+Data , pages 1053–1066, 2018.
+[21] M. Linardi, Y . Zhu, T. Palpanas, and E. Keogh. Matrix profile goes
+mad: variable-length motif and discord discovery in data series. Data
+Mining and Knowledge Discovery , 34(4):1022–1071, 2020.[22] H. Liu, R. Wang, S. Shan, and X. Chen. Deep supervised hashing for
+fast image retrieval. In Proceedings of the IEEE conference on computer
+vision and pattern recognition , pages 2064–2072, 2016.
+[23] R. Marcus, A. Kipf, A. van Renen, M. Stoian, S. Misra, A. Kemper,
+T. Neumann, and T. Kraska. Benchmarking learned indexes. Proceed-
+ings of the VLDB Endowment , 14(1):1–13, 2021.
+[24] V . Nathan, J. Ding, M. Alizadeh, and T. Kraska. Learning multi-
+dimensional indexes. In Proceedings of the 2020 ACM SIGMOD
+International Conference on Management of Data , pages 985–1000,
+2020.
+[25] T. Palpanas. Data series management: The road to big sequence
+analytics. ACM SIGMOD Record , 44(2):47–52, 2015.
+[26] J. Paparrizos, Y . Kang, P. Boniol, R. S. Tsay, T. Palpanas, and M. J.
+Franklin. Tsb-uad: an end-to-end benchmark suite for univariate time-
+series anomaly detection. Proceedings of the VLDB Endowment ,
+15(8):1697–1711, 2022.
+[27] B. Peng, P. Fatourou, and T. Palpanas. Paris: The next destination for fast
+data series indexing and query answering. In 2018 IEEE International
+Conference on Big Data (Big Data) , pages 791–800. IEEE, 2018.
+[28] B. Peng, P. Fatourou, and T. Palpanas. Messi: In-memory data series
+indexing. In 2020 IEEE 36th International Conference on Data
+Engineering (ICDE) , pages 337–348. IEEE, 2020.
+[29] B. Peng, P. Fatourou, and T. Palpanas. Paris+: Data series indexing on
+multi-core architectures. IEEE Transactions on Knowledge and Data
+Engineering , 33(5):2151–2164, 2021.
+[30] B. Peng, P. Fatourou, and T. Palpanas. Sing: Sequence indexing using
+gpus. In 2021 IEEE 37th International Conference on Data Engineering
+(ICDE) , pages 1883–1888. IEEE, 2021.
+[31] F. Pukelsheim. The three sigma rule. The American Statistician ,
+48(2):88–91, 1994.
+[32] J. Qi, G. Liu, C. S. Jensen, and L. Kulik. Effectively learning spatial
+indices. Proceedings of the VLDB Endowment , 13(12):2341–2354, 2020.
+[33] Z. Qin, Y . Bai, and Y . Sun. Ghashing: semantic graph hashing for
+approximate similarity search in graph databases. In Proceedings of the
+26th ACM SIGKDD International Conference on Knowledge Discovery
+& Data Mining , pages 2062–2072, 2020.
+[34] U. Raza, A. Camerra, A. L. Murphy, T. Palpanas, and G. P. Picco.
+Practical data prediction for real-world wireless sensor networks. IEEE
+Transactions on Knowledge and Data Engineering , 27(8):2231–2244,
+2015.
+[35] C. Ricci, B. Trakhtenbrot, M. J. Koss, Y . Ueda, I. Del Vecchio,
+E. Treister, K. Schawinski, S. Paltani, K. Oh, I. Lamperti, et al. Bat
+agn spectroscopic survey. v. x-ray properties of the swift/bat 70-month
+agn catalog. The Astrophysical Journal Supplement Series , 233(2):17,
+2017.
+[36] P. Sch ¨afer and M. H ¨ogqvist. Sfa: a symbolic fourier approximation and
+index for similarity search in high dimensional datasets. In Proceedings
+of the 15th international conference on extending database technology ,
+pages 516–527, 2012.
+[37] J. Shieh and E. Keogh. isax: indexing and mining terabyte sized
+time series. In Proceedings of the 14th ACM SIGKDD international
+conference on Knowledge discovery and data mining , pages 623–631,
+2008.
+[38] S. Soldi, V . Beckmann, W. H. Baumgartner, G. Ponti, C. R. Shrader,
+P. Lubi ´nski, H. Krimm, F. Mattana, and J. Tueller. Long-term variability
+of agn at hard x-rays. Astronomy & Astrophysics , 563:A57, 2014.
+[39] Y . Tian, T. Yan, X. Zhao, K. Huang, and X. Zhou. A learned
+index for exact similarity search in metric spaces. arXiv preprint
+arXiv:2204.10028 , 2022.
+[40] H. Wang, X. Fu, J. Xu, and H. Lu. Learned index for spatial queries. In
+2019 20th IEEE International Conference on Mobile Data Management
+(MDM) , pages 569–574. IEEE, 2019.
+[41] J. Wang, W. Liu, S. Kumar, and S.-F. Chang. Learning to hash for
+indexing big data—a survey. Proceedings of the IEEE , 104(1):34–57,
+2015.
+[42] Q. Wang and T. Palpanas. Deep learning embeddings for data series
+similarity search. In Proceedings of the 27th ACM SIGKDD Conference
+on Knowledge Discovery & Data Mining , pages 1708–1716, 2021.
+[43] Y . Wang, P. Wang, J. Pei, W. Wang, and S. Huang. A data-adaptive
+and dynamic segmentation index for whole matching on time series.
+Proceedings of the VLDB Endowment , 6(10):793–804, 2013.
+[44] J. Wu, Y . Zhang, S. Chen, J. Wang, Y . Chen, and C. Xing. Updat-
+able learned index with precise positions. Proceedings of the VLDB
+Endowment , 14:1276–1288, 2021.
+2007
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 
+--- PAGE 14 ---
+[45] H. Xiong, H. Zhang, Z. Wang, Z. He, P. Wang, and X. S. Wang. Civet:
+Exploring compact index for variable-length subsequence matching on
+time series. Proceedings of the VLDB Endowment , 17(9):2123–2135,
+2024.
+[46] J. Zhang, K. Su, and H. Zhang. Making in-memory learned indexes
+efficient on disk. Proceedings of the ACM on Management of Data ,
+2(3):1–26, 2024.
+[47] L. Zhang, N. Alghamdi, M. Y . Eltabakh, and E. A. Rundensteiner.
+Tardis: Distributed indexing framework for big time series data. In 2019
+IEEE 35th International Conference on Data Engineering (ICDE) , pages
+1202–1213. IEEE, 2019.
+[48] K. Zoumpatianos, S. Idreos, and T. Palpanas. Ads: the adaptive data
+series index. The VLDB Journal , 25:843–866, 2016.
+2008
+Authorized licensed use limited to: Harbin Institute of Technology. Downloaded on March 27,2026 at 13:25:46 UTC from IEEE Xplore.  Restrictions apply. 

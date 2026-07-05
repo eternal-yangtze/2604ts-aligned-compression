@@ -1,0 +1,73 @@
+####################################
+# Dataset（屏蔽所有 dataset_*）
+####################################
+
+# 所有 dataset_* 目录
+dataset_*/
+**/dataset_*/
+
+# 所有 dataset_* 文件
+dataset_*
+**/dataset_*
+
+# 数据集汇总文件
+dataset_multisource_summary.csv
+dataset_multisource_summary.json
+**/dataset_multisource_summary.csv
+**/dataset_multisource_summary.json
+
+####################################
+# Build
+####################################
+
+build/
+Build/
+out/
+bin/
+Debug/
+Release/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+
+####################################
+# Visual Studio
+####################################
+
+.vs/
+
+*.VC.db
+*.VC.opendb
+
+####################################
+# VSCode
+####################################
+
+.vscode/
+
+####################################
+# Python
+####################################
+
+__pycache__/
+*.pyc
+
+####################################
+# Logs
+####################################
+
+*.log
+
+####################################
+# Temporary
+####################################
+
+*.tmp
+*.bak
+
+####################################
+# Windows
+####################################
+
+Thumbs.db
+Desktop.ini
